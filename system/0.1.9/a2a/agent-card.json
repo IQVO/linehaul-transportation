@@ -1,0 +1,65 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://linehaul-transportation-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "Linehaul Transportation agent of the retail network (read-only): it answers which departures leave a node and how much capacity they still have, and where one departure stands (lane, kind, cutoff/departs/arrives, capacity, booked and remaining packages, state and the cancel/depart/arrive trail). It never schedules lanes, cancels or re-capacitates departures or changes a load: those stay REST operations of this context.",
+  "name": "linehaul-transportation",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/linehaul-transportation"
+  },
+  "skills": [
+    {
+      "description": "Read the departure horizon by cutoffAt (then departureId), optionally only departures leaving one origin node (origin), bound for one destination node (destination) and/or whose cutoffAt falls in a window [from, to) (RFC 3339 instants, from inclusive, to exclusive); at most limit rows (1..1000, default 500). Each departure carries its lane, kind (PICKUP, LINEHAUL, AIR), nodes, cutoff/departs/arrives, capacity, booked and remaining packages and state (SCHEDULED, CLOSED, DEPARTED, ARRIVED, CANCELLED). Persists nothing.",
+      "examples": [
+        "{\"skill\":\"list_departures\",\"arguments\":{}}",
+        "{\"skill\":\"list_departures\",\"arguments\":{\"origin\":\"n-a\",\"from\":\"2026-10-24T08:00:00Z\",\"to\":\"2026-10-25T08:00:00Z\",\"limit\":20}}"
+      ],
+      "id": "list_departures",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Find departures and their remaining capacity",
+      "tags": [
+        "linehaul",
+        "departures",
+        "capacity",
+        "read"
+      ]
+    },
+    {
+      "description": "Read one departure by its departureId: lane, kind, origin and destination nodes, cutoffAt (no booking after it), departsAt, arrivesAt, capacityPackages, bookedPackages, remainingPackages and state, plus cancelReason and cancelledAt once cancelled, departedAt once it left and arrivedAt once it arrived. Answers a 404 problem when no departure has that id. Persists nothing.",
+      "examples": [
+        "{\"skill\":\"get_departure\",\"arguments\":{\"departureId\":\"dep-7f3a\"}}"
+      ],
+      "id": "get_departure",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Look up where one departure stands",
+      "tags": [
+        "linehaul",
+        "departures",
+        "status",
+        "read"
+      ]
+    }
+  ],
+  "version": "e316af4-arm64"
+}
