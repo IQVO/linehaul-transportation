@@ -117,7 +117,7 @@ func assertSeededReads(t *testing.T, ctx context.Context, session *sdk.ClientSes
 		if err != nil || res.IsError {
 			t.Fatalf("%s: err=%v res=%+v", name, err, res)
 		}
-		return res.StructuredContent.(map[string]any)
+		return plainJSON(res.StructuredContent.(map[string]any))
 	}
 
 	dep := call("get_departure", map[string]any{"departureId": "dep-it-1"})
