@@ -20,7 +20,7 @@ models and publishes two topics of its own. Everything else here is how others r
 | Downstream | analytics readers | Kafka, topic `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed` |
 | Clients | planners, operators, UIs | REST on `cmd/api` (Kong `/api/linehaul-transportation`) | `apis/openapi.yaml` |
 | Clients | AI agents | MCP on `cmd/mcp` (Kong `/api/mcp/linehaul-transportation`) | `list_departures`, `get_departure` |
-| Clients | peer agents | A2A on `cmd/a2a` (Kong `/api/a2a/linehaul-transportation`) | skills `list_departures`, `get_departure` |
+| Clients | peer agents | A2A on `cmd/a2a` (Kong `/api/a2a/linehaul-transportation`) | skills `list_departures`, `get_departure` (both authority `L1`, ADR 0016) |
 
 All Kafka messages are CloudEvents 1.0 in structured mode (`content-type: application/cloudevents+json; charset=UTF-8`); the CloudEvents `id` is the
 dedupe key, the `subject` and Kafka key are the aggregate id, and `type` is `com.retailnetwork.<tier>.<context>.<entity>.<EventName>`. REST, MCP and A2A are
@@ -93,7 +93,7 @@ If one of them is down, nothing happens here: the relay publishes regardless and
 | Interface | Where | Notes |
 | --- | --- | --- |
 | REST | `cmd/api` `:8080`, Kong `/api/linehaul-transportation` | Eleven resource paths plus `/healthz` and `/readyz`; errors are RFC 9457 problems; every POST needs `Idempotency-Key` |
-| MCP | `cmd/mcp` `:8090`, `/mcp`; Kong `/api/mcp/linehaul-transportation` (opt-in) | Read-only tools, see [MCP tools](/docs/mcp/tools) |
-| A2A | `cmd/a2a` `:8093`, `/` and `/a2a`; Agent Card `/.well-known/agent-card.json`; Kong `/api/a2a/linehaul-transportation` (opt-in) | Read-only skills; A2A carries delegation only, facts between contexts travel as CloudEvents |
+| MCP | `cmd/mcp` `:8090`, `/mcp`; Kong `/api/mcp/linehaul-transportation` (opt-in) | Read-only tools, each declaring `com.warehouse/authority` `L1` (ADR 0016), see [MCP tools](/docs/mcp/tools) |
+| A2A | `cmd/a2a` `:8093`, `/` and `/a2a`; Agent Card `/.well-known/agent-card.json`; Kong `/api/a2a/linehaul-transportation` (opt-in) | Read-only skills, each tagged `authority:L1` (ADR 0016); A2A carries delegation only, facts between contexts travel as CloudEvents |
 
 See [API overview](/docs/api-reference) for the endpoint table.
