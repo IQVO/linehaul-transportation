@@ -28,3 +28,4 @@ one. The *Status* column is copied from each ADR's own `## Status` section.
 | [0012](./0012-adopt-the-fleet-rest-api-guideline.md) | adopt the fleet REST API guideline: noun routes, global Idempotency-Key with 409 reuse, keyset paging | Accepted (2026-11-01) |
 | [0014](./0014-consolidated-follower-lock-books-nothing.md) | a follower lock books nothing: one merged package books one package | Accepted (2026-11-10) |
 | [0015](./0015-every-problem-type-has-a-replay-class.md) | every problem type has a replay class; a retryable refusal is not stored under its Idempotency-Key | Accepted (2026-11-20) |
+| [0016](./0016-agent-authority-levels.md) | agent authority levels on every MCP tool and A2A skill (AS-1) | Accepted (2026-12-06) |

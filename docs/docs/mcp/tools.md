@@ -15,10 +15,15 @@ Kafka client, relay or consumer, and calls no other context. The tool set is pin
 Server `linehaul-transportation-mcp` 1.0.0, protocol `2025-03-26`, capabilities `tools` (`listChanged`) and `logging`. The listing below is the answer of a live
 `tools/list` against a running `cmd/mcp`; every tool carries `readOnlyHint: true`, `idempotentHint: true`, `openWorldHint: false`.
 
-| Tool | Annotation | Purpose |
-| --- | --- | --- |
-| `list_departures` | read-only | Page through the departure horizon by `cutoffAt`, optionally by origin, destination and cutoff window |
-| `get_departure` | read-only | Read one departure by id |
+| Tool | Annotation | Authority | Purpose |
+| --- | --- | --- | --- |
+| `list_departures` | read-only | L1 | Page through the departure horizon by `cutoffAt`, optionally by origin, destination and cutoff window |
+| `get_departure` | read-only | L1 | Read one departure by id |
+
+Every tool declares its agent authority level (Agentic Standard v2 AS-1, [ADR 0016](/docs/adr/0016-agent-authority-levels)) in the
+`tools/list` `_meta` as `"com.warehouse/authority": "L1"` (L1 read, L2 recommend, L3 write). Both tools are L1 reads; the A2A skills of
+the same names carry the skill tag `authority:L1`. `TestEveryAgentToolDeclaresAuthority` (one in each adapter) fails the build on a tool
+or skill without exactly one valid level, or with a level that contradicts its read-only annotation.
 
 There is no tool that schedules a lane, cancels or re-capacitates a departure or touches a load: those are REST operations of `cmd/api`.
 

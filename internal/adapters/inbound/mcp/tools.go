@@ -86,7 +86,8 @@ func (d Deps) getDeparture(ctx context.Context, in departureIDInput) (views.Depa
 // --- registry -----------------------------------------------------------------
 
 // registerTools adds the two read-only tools. Every tool is annotated
-// read-only, idempotent and closed-world; TestToolSurface pins the set and
+// read-only, idempotent and closed-world and declares authority L1 (AS-1,
+// docs/adr/0016); TestToolSurface pins the set and
 // fails the build on any write-verb name (docs/adr/0008).
 func (d Deps) registerTools(server *mcp.Server) {
 	closedWorld := false
@@ -102,6 +103,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"ARRIVED, CANCELLED). Read-only; a limit outside 1..1000 or a from after to fails with validation-failed, " +
 			"and a from/to that is not an RFC 3339 instant likewise.",
 		Annotations: readOnly,
+		Meta:        readAuthorityMeta(),
 	}, d.listDepartures)
 
 	addTool(server, &mcp.Tool{
@@ -112,6 +114,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"and cancelledAt once it was cancelled, departedAt once it left and arrivedAt once it arrived. Read-only; " +
 			"an unknown id fails with not-found.",
 		Annotations: readOnly,
+		Meta:        readAuthorityMeta(),
 	}, d.getDeparture)
 }
 
