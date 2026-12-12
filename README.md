@@ -120,7 +120,7 @@ migrations run at boot and the outbox relay is always on.
 
 ```sh
 export DATABASE_URL=postgres://user:***@localhost:5432/linehaul?sslmode=disable
-export KAFKA_BROKERS=localhost:9092    # the platform's single broker from the kind cluster, or your own
+export KAFKA_BROKERS=localhost:9092    # the platform's single broker from the k3s cluster, or your own
 export NODE_TOPOLOGY_CONSUMER_GROUP=linehaul-transportation-node-topology
 export ORDER_SOURCING_CONSUMER_GROUP=linehaul-transportation-order-sourcing
 export SHIPPING_AND_TRACKING_CONSUMER_GROUP=linehaul-transportation-shipping

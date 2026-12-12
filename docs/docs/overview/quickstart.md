@@ -32,7 +32,7 @@ mode: Postgres and Kafka must be reachable or the process refuses to boot ([Conf
 
 ## Postgres and Kafka
 
-On the platform's kind cluster there is exactly ONE Kafka broker, reachable from the host at `localhost:9092`; the old docker-compose Kafka is
+On the platform's k3s cluster there is exactly ONE Kafka broker, reachable from the host at `localhost:9092`; the old docker-compose Kafka is
 retired. For a stand-alone run you can use that broker (`KAFKA_BROKERS=localhost:9092`), but note that it is shared: with your own consumer
 group the three consumers replay the real node-topology, order-sourcing and shipping-and-tracking topics into your local database, and
 the relay publishes your events to `retailnetwork.linehaul-transportation.events`. For experiments, start throwaway containers instead (this is what the
@@ -200,7 +200,7 @@ curl -s -X POST localhost:8093/ -H 'Content-Type: application/json' -H 'A2A-Vers
 
 (Fields trimmed for the page; the real answer lists every departure field.)
 
-## Through Kong on the kind cluster
+## Through Kong on the k3s cluster
 
 On the platform cluster the REST API is behind the Kong gateway on `localhost:8000`, prefix `/api/linehaul-transportation` (stripped):
 `curl -s localhost:8000/api/linehaul-transportation/departures?limit=5`. MCP and A2A are opt-in routes of the chart
