@@ -650,7 +650,7 @@ components:
       name: LaneClosed
       title: A lane was closed
       summary: A lane was closed.
-      description: 'Consumed. `type` = `com.retailnetwork.logistics.node-topology.lane.LaneClosed`. Marks the LaneView row CLOSED: no new departure is scheduled on it (ErrLaneClosed). In the same transaction every SCHEDULED departure of the lane whose departsAt is still ahead is cancelled (reason LANE_CLOSED, at most 500 per event) and its bookings are rebooked (BookingMoved or BookingFailed); the pickups of the origin of the lane are then re-planned on another open lane, re-seating failed bookings (ADR 0018). Relied on: `laneId`.'
+      description: 'Consumed. `type` = `com.retailnetwork.logistics.node-topology.lane.LaneClosed`. Marks the LaneView row CLOSED: no new departure is scheduled on it (ErrLaneClosed). In the same transaction every SCHEDULED departure of the lane whose departsAt is still ahead is cancelled (reason LANE_CLOSED, at most 500 per event, the rest on the next horizon roll), the pickups of the origin of the lane are re-planned on another open lane, and each displaced booking is rebooked on the next pickup from the cancelled cutoff inclusive (BookingMoved) or fails (BookingFailed), ADR 0018. Relied on: `laneId`.'
       contentType: application/cloudevents+json
       tags:
       - name: consumed
