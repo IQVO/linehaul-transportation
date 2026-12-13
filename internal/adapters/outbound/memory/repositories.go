@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/repository"
@@ -96,6 +97,36 @@ func (r *DepartureRepository) List(ctx context.Context, f repository.DepartureFi
 	}
 	if len(snaps) > limit {
 		snaps = snaps[:limit]
+	}
+	out := make([]*departure.Departure, 0, len(snaps))
+	for _, s := range snaps {
+		d, err := departure.Restore(s)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, nil
+}
+
+// ListScheduledByLane returns the SCHEDULED departures of the lane leaving
+// after departsAfter, by departsAt, then id, at most limit.
+func (r *DepartureRepository) ListScheduledByLane(ctx context.Context, laneID string, departsAfter time.Time, limit int) ([]*departure.Departure, error) {
+	defer r.s.enter(ctx)()
+	var snaps []departure.Snapshot
+	for _, s := range r.s.data.departures {
+		if s.LaneID == laneID && s.State == departure.StateScheduled && s.DepartsAt.After(departsAfter) {
+			snaps = append(snaps, s)
+		}
+	}
+	sort.Slice(snaps, func(i, j int) bool {
+		if !snaps[i].DepartsAt.Equal(snaps[j].DepartsAt) {
+			return snaps[i].DepartsAt.Before(snaps[j].DepartsAt)
+		}
+		return snaps[i].ID < snaps[j].ID
+	})
+	if len(snaps) > limit {
+		snaps = snaps[:max(limit, 0)]
 	}
 	out := make([]*departure.Departure, 0, len(snaps))
 	for _, s := range snaps {

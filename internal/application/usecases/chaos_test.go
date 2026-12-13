@@ -53,6 +53,13 @@ func (r cDepartures) List(ctx context.Context, f repository.DepartureFilter) ([]
 	return r.in.List(ctx, f)
 }
 
+func (r cDepartures) ListScheduledByLane(ctx context.Context, lane string, after time.Time, limit int) ([]*departure.Departure, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.ListScheduledByLane(ctx, lane, after, limit)
+}
+
 func (r cDepartures) Save(ctx context.Context, d *departure.Departure) error {
 	if err := r.c.hit(); err != nil {
 		return err
@@ -169,6 +176,13 @@ func (r cLanes) ListByDestination(ctx context.Context, id string) ([]network.Lan
 		return nil, err
 	}
 	return r.in.ListByDestination(ctx, id)
+}
+
+func (r cLanes) ListClosedWithScheduled(ctx context.Context, after time.Time, limit int) ([]network.LaneView, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.ListClosedWithScheduled(ctx, after, limit)
 }
 
 func (r cLanes) Save(ctx context.Context, l network.LaneView) error {
@@ -380,9 +394,16 @@ func chaosScenarios() []scenario {
 			return e.svc.HandleLaneOpened(e.ctx, nextID(), usecases.LaneOpenedInput{LaneID: "lane-1", OriginNodeID: "a", DestNodeID: "b", Mode: "GROUND", TransitMinutes: 5})
 		}},
 		{"lane closed", func(e *env) {
-			e.lane("lane-1", "a", "b", network.ModeGround, true)
+			// cancel, re-plan on the second lane, rebook two bookings, retry
+			e.pickupWorld()
+			e.node("n-ds", network.DeliveryStation, network.OperatorNetwork, network.StatusActive)
+			e.lane("lane-ds", "n-fc", "n-ds", network.ModeGround, true)
+			e.generate()
+			ps := e.listAll(repository.DepartureFilter{State: departure.StateScheduled})
+			e.lock("asg-1", "n-fc", string(ps[0].ID()))
+			e.lock("asg-2", "n-fc", string(ps[1].ID()))
 		}, func(e *env) error {
-			return e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-1"})
+			return e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-fc"})
 		}},
 	}
 }

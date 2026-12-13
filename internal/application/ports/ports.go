@@ -32,6 +32,10 @@ type DepartureRepository interface {
 	// List returns the departures matching filter in the order of the filter's
 	// comment; no match is an empty list, never an error.
 	List(ctx context.Context, filter repository.DepartureFilter) ([]*departure.Departure, error)
+	// ListScheduledByLane returns at most limit SCHEDULED departures of the
+	// lane whose departsAt is strictly after departsAfter, ordered by departsAt
+	// then departureId; no match is an empty list, never an error.
+	ListScheduledByLane(ctx context.Context, laneID string, departsAfter time.Time, limit int) ([]*departure.Departure, error)
 	// Save persists the departure under the concurrency rule of the package
 	// comment.
 	Save(ctx context.Context, d *departure.Departure) error
@@ -84,6 +88,10 @@ type LaneViewRepository interface {
 	// ListByDestination returns every lane (open and closed) that ends at the
 	// node, ordered by lane id.
 	ListByDestination(ctx context.Context, destinationNodeID string) ([]network.LaneView, error)
+	// ListClosedWithScheduled returns at most limit CLOSED lanes that still
+	// have a SCHEDULED departure whose departsAt is strictly after
+	// departsAfter, ordered by lane id.
+	ListClosedWithScheduled(ctx context.Context, departsAfter time.Time, limit int) ([]network.LaneView, error)
 	// Save inserts or replaces the view.
 	Save(ctx context.Context, l network.LaneView) error
 }

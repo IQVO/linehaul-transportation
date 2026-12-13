@@ -409,7 +409,41 @@ Feature: Pickup planning rules of a vendor fulfillment center
 
   # --- the lane closing (ADR 0002 A12) ----------------------------------------
 
-  Scenario: Closing the lane cancels no pickup and bookings on them continue
+  Scenario: Closing a lane cancels and rebooks its departures
+    Given a vendor-operated fulfillment center "fc-3" is registered in zone "America/Sao_Paulo"
+    And "fc-3" declares profile revision 1 opening weekdays from "06:00" to "22:00" with a cap of 10 orders per HOUR and the cutoffs:
+      | localTime | days | maxOrders |
+      | 18:00     |      | 40        |
+    And an open GROUND lane "ln-3" from "fc-3" to "sc-1" taking 120 minutes
+    And the node "fc-3" is activated
+    And the pickup departure "P1" is the 1st from "fc-3"
+    And the assignment "as-1" is locked on "P1"
+    When the lane "ln-3" is closed
+    Then the departure "P1" is CANCELLED
+    And every pickup departure of "fc-3" is cancelled because "LANE_CLOSED"
+    And the node "fc-3" has no scheduled pickup departures
+    And the last command published BookingFailed of "as-1" on "P1" because "DEPARTURE_CANCELLED"
+
+  Scenario: Closing a lane moves the pickups and their bookings to another open lane
+    Given an active delivery station "ds-1"
+    And a vendor-operated fulfillment center "fc-3" is registered in zone "America/Sao_Paulo"
+    And "fc-3" declares profile revision 1 opening weekdays from "06:00" to "22:00" with a cap of 10 orders per HOUR and the cutoffs:
+      | localTime | days | maxOrders |
+      | 18:00     |      | 40        |
+    And an open GROUND lane "ln-a" from "fc-3" to "sc-1" taking 120 minutes
+    And an open GROUND lane "ln-b" from "fc-3" to "ds-1" taking 120 minutes
+    And the node "fc-3" is activated
+    And the pickup departure "P1" is the 1st from "fc-3"
+    And the assignment "as-1" is locked on "P1"
+    When the lane "ln-a" is closed
+    Then the departure "P1" is CANCELLED
+    And the node "fc-3" has pickup departures toward "ds-1"
+    And the node "fc-3" has 10 scheduled pickup departures
+    And the assignment "as-1" is booked on the pickup of lane "ln-b" with the cutoff of "P1"
+    And the last command published 1 "BookingMoved" event
+    And the last command published 0 "BookingFailed" event
+
+  Scenario: A lock on a pickup of a closed lane fails when the node has no other open lane
     Given a vendor-operated fulfillment center "fc-3" is registered in zone "America/Sao_Paulo"
     And "fc-3" declares profile revision 1 opening weekdays from "06:00" to "22:00" with a cap of 10 orders per HOUR and the cutoffs:
       | localTime | days | maxOrders |
@@ -419,8 +453,7 @@ Feature: Pickup planning rules of a vendor fulfillment center
     And the pickup departure "P1" is the 1st from "fc-3"
     And the lane "ln-3" is closed
     When the assignment "as-1" is locked on "P1"
-    Then the assignment "as-1" is booked on "P1"
-    And the node "fc-3" has 10 scheduled pickup departures
+    Then the last command published BookingFailed of "as-1" on "P1" because "DEPARTURE_CANCELLED"
 
   Scenario: A closed lane gets no new pickups when the horizon rolls
     Given a vendor-operated fulfillment center "fc-3" is registered in zone "America/Sao_Paulo"

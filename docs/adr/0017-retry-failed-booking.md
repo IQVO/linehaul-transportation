@@ -42,5 +42,6 @@ the open part was the booking itself.
 - A backfilled row whose booking moved before it failed has `failed_on` = the planned departure, not the last one. order-sourcing
   ignores a `BookingMoved` whose `from` does not match its current pickup silently, so that re-seat is recorded in linehaul only.
   This is accepted.
-- Raising capacity of the failed departure itself does not re-seat: the rule is the next pickup **after** it (A14), unchanged.
+- Raising capacity of the failed departure itself does not re-seat: the search never takes the departure the row failed on. Since
+  ADR 0018 a FULL or CANCELLED failure may take a pickup with the same cutoff on another lane.
 - The `system/<version>` asset bundle is not rebuilt by this change.

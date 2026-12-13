@@ -10,6 +10,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/repository"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
+	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 )
 
 var departureCases = []named{
@@ -19,6 +20,7 @@ var departureCases = []named{
 	{"List orders by cutoff then id, limits and defaults the limit", depOrderAndLimit},
 	{"List HasRoom and CutoffAfter", depRoomAndAfter},
 	{"every state and its instants survive the database", depStates},
+	{"ListScheduledByLane keeps the lane's SCHEDULED departures leaving after the instant", depScheduledByLane},
 }
 
 func ids(ds []*departure.Departure) string {
@@ -175,6 +177,47 @@ func depStates(t *testing.T, f Fixture) {
 			if !reflect.DeepEqual(got.Snapshot(), d.Snapshot()) {
 				t.Fatalf("%s: %+v != %+v", id, got.Snapshot(), d.Snapshot())
 			}
+		}
+	}
+}
+
+func depScheduledByLane(t *testing.T, f Fixture) {
+	ctx := context.Background()
+	seedDepartures(t, f) // lane-1: dep-a, dep-b (3h), dep-c (5h), dep-d (8h)
+	other, _, err := departure.Schedule(departure.Spec{
+		ID: "dep-e", LaneID: "lane-2", Kind: departure.KindPickup, OriginNodeID: nodeSC, DestinationNodeID: nodeSC,
+		OriginType: network.SortationCenter, DestinationType: network.SortationCenter,
+		CutoffAt: at.Add(4 * time.Hour), DepartsAt: at.Add(4 * time.Hour), ArrivesAt: at.Add(6 * time.Hour), CapacityPackages: 1,
+	}, true, at)
+	noErr(t, err)
+	noErr(t, f.Departures.Save(ctx, other))
+	late, _, err := departure.Schedule(departure.Spec{
+		ID: "dep-late", LaneID: "lane-3", Kind: departure.KindLinehaul, OriginNodeID: nodeSC, DestinationNodeID: nodeSC,
+		OriginType: network.SortationCenter, DestinationType: network.SortationCenter,
+		CutoffAt: at.Add(time.Hour), DepartsAt: at.Add(3 * time.Hour), ArrivesAt: at.Add(5 * time.Hour), CapacityPackages: 1,
+	}, true, at)
+	noErr(t, err)
+	noErr(t, f.Departures.Save(ctx, late))
+	cancelled, _ := f.Departures.Get(ctx, "dep-c")
+	_, _ = cancelled.Cancel("LANE_CLOSED", at)
+	noErr(t, f.Departures.Save(ctx, cancelled))
+	byLane := func(lane string, after time.Time, limit int) string {
+		t.Helper()
+		got, err := f.Departures.ListScheduledByLane(ctx, lane, after, limit)
+		noErr(t, err)
+		return ids(got)
+	}
+	cases := []struct{ name, got, want string }{
+		{"lane, SCHEDULED only, by departsAt then id", byLane("lane-1", at, 10), "dep-a dep-b dep-d"},
+		{"departsAfter is exclusive", byLane("lane-1", at.Add(3*time.Hour), 10), "dep-d"},
+		{"limit", byLane("lane-1", at, 1), depA},
+		{"other lane", byLane("lane-2", at, 10), "dep-e"},
+		{"unknown lane", byLane("lane-9", at, 10), ""},
+		{"past its cutoff, not yet left", byLane("lane-3", at.Add(2*time.Hour), 10), "dep-late"},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, c.got, c.want)
 		}
 	}
 }
