@@ -247,7 +247,7 @@ components:
       name: DepartureCancelled
       title: A scheduled departure was cancelled
       summary: A scheduled departure was cancelled.
-      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled`; stream `events`; subject and key = departureId. Raised by CancelDeparture (planner, NodeSuspended or NodeRetired of the origin node, a revised node profile that no longer declares the cutoff, or LaneClosed of its lane). `reason` is free text: a planner's text or one of the system reasons NODE_SUSPENDED, NODE_RETIRED, PROFILE_REVISED, LANE_CLOSED. Assignments booked on it are rebooked: see BookingMoved and BookingFailed. Consumers: delivery-promise, order-sourcing.'
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled`; stream `events`; subject and key = departureId. Raised by CancelDeparture (planner, NodeSuspended or NodeRetired of the origin node, a revised node profile that no longer declares the cutoff, or LaneClosed of its lane). `reason` is free text: the text of a planner or one of the system reasons NODE_SUSPENDED, NODE_RETIRED, PROFILE_REVISED, LANE_CLOSED. Assignments booked on it are rebooked: see BookingMoved and BookingFailed. Consumers: delivery-promise, order-sourcing.'
       contentType: application/cloudevents+json
       tags:
       - name: departure
