@@ -439,9 +439,11 @@ Feature: Pickup planning rules of a vendor fulfillment center
     Then the departure "P1" is CANCELLED
     And the node "fc-3" has pickup departures toward "ds-1"
     And the node "fc-3" has 10 scheduled pickup departures
-    And the assignment "as-1" is in state "BOOKED"
+    And the assignment "as-1" is booked on the pickup of lane "ln-b" with the cutoff of "P1"
+    And the last command published 1 "BookingMoved" event
+    And the last command published 0 "BookingFailed" event
 
-  Scenario: A lock on a pickup of a closed lane moves off it or fails
+  Scenario: A lock on a pickup of a closed lane fails when the node has no other open lane
     Given a vendor-operated fulfillment center "fc-3" is registered in zone "America/Sao_Paulo"
     And "fc-3" declares profile revision 1 opening weekdays from "06:00" to "22:00" with a cap of 10 orders per HOUR and the cutoffs:
       | localTime | days | maxOrders |

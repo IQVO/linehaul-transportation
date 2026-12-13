@@ -150,6 +150,9 @@ it, publish `DepartureCapacityChanged` for it and `BookingMoved{assignmentId, fr
 and, in the same transaction, rebooks every assignment booked on it by A14 (reason `DEPARTURE_CANCELLED`), after all departures of
 one event were cancelled so a sibling being cancelled is never a target. ReleaseCapacity is allowed on SCHEDULED and CANCELLED
 departures; on a cancelled departure it publishes no `DepartureCapacityChanged` (the cancellation is the signal).
+Amended by [ADR 0018](./0018-a-closed-lane-cancels-its-departures.md): a booking that leaves a CANCELLED departure takes the next pickup
+from that departure's cutoff **inclusive** (still `cutoffAt > now`), so a same-cutoff pickup on another lane qualifies; RetryFailedBooking
+does the same for a row that failed with `DEPARTURE_CANCELLED`. FULL and CLOSED refusals keep the strictly later cutoff of A14.
 
 **A16. Reassigned and Cancelled.** Assignments are reassigned and cancelled only before LOCKED, so nothing is booked yet: both
 update `ExpectedVolume` only. If order-sourcing ever cancels after the lock the capacity stays booked until the departure leaves

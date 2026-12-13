@@ -45,14 +45,23 @@ func (b *bookingSet) save(d *departure.Departure) error {
 }
 
 // next returns the next departure to take a booking: same origin, PICKUP,
-// SCHEDULED, cutoff after now and after the failed departure's cutoff, with room.
-func (b *bookingSet) next(origin string, after time.Time) (*departure.Departure, error) {
-	if after.Before(b.now) {
-		after = b.now
+// SCHEDULED, cutoff after now and after floor (the cutoff of the departure the
+// booking leaves), with room. A booking that leaves a CANCELLED departure
+// (fromCancelled) also takes a pickup with the same cutoff as floor, such as
+// the replacement pickup on another lane (ADR 0002 A15, ADR 0018); a booking
+// refused by a FULL or CLOSED departure needs a later one.
+func (b *bookingSet) next(origin string, floor time.Time, fromCancelled bool) (*departure.Departure, error) {
+	f := repository.DepartureFilter{
+		Origin: origin, Kind: departure.KindPickup, State: departure.StateScheduled, CutoffAfter: b.now, HasRoom: true, Limit: 1,
 	}
-	list, err := b.s.Departures.List(b.ctx, repository.DepartureFilter{
-		Origin: origin, Kind: departure.KindPickup, State: departure.StateScheduled, CutoffAfter: after, HasRoom: true, Limit: 1,
-	})
+	if floor.After(b.now) {
+		if fromCancelled {
+			f.CutoffFrom = floor
+		} else {
+			f.CutoffAfter = floor
+		}
+	}
+	list, err := b.s.Departures.List(b.ctx, f)
 	if err != nil || len(list) == 0 {
 		return nil, err
 	}
@@ -102,7 +111,7 @@ func (b *bookingSet) place(vol *volume.ExpectedVolume, target departure.ID, orig
 // rebookOrFail moves the booking of vol, which cannot stay on from, to the next
 // departure from origin (BookingMoved) or records BookingFailed.
 func (b *bookingSet) rebookOrFail(vol *volume.ExpectedVolume, from departure.ID, origin string, reason volume.Reason, after time.Time) error {
-	next, err := b.next(origin, after)
+	next, err := b.next(origin, after, reason == volume.ReasonDepartureCancelled)
 	if err != nil {
 		return err
 	}
@@ -153,7 +162,7 @@ func (b *bookingSet) reseat(vol *volume.ExpectedVolume, origin string) (bool, er
 	} else if !isNotFound(err) {
 		return false, err
 	}
-	next, err := b.next(origin, after)
+	next, err := b.next(origin, after, vol.FailedReason() == volume.ReasonDepartureCancelled)
 	if err != nil || next == nil {
 		return false, err
 	}
@@ -175,25 +184,40 @@ func (b *bookingSet) reseat(vol *volume.ExpectedVolume, origin string) (bool, er
 // (ADR 0002 A15). strict makes a departure that is not SCHEDULED an error;
 // otherwise it is skipped.
 func (b *bookingSet) cancel(ids []departure.ID, reason string, strict bool) error {
+	cancelled, err := b.cancelOnly(ids, reason, strict)
+	if err != nil {
+		return err
+	}
+	return b.rebookOff(cancelled)
+}
+
+// cancelOnly cancels the departures and returns the ones it cancelled; their
+// bookings stay until rebookOff moves them.
+func (b *bookingSet) cancelOnly(ids []departure.ID, reason string, strict bool) ([]*departure.Departure, error) {
 	var cancelled []*departure.Departure
 	for _, id := range ids {
 		d, err := b.dep(id)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		evs, err := d.Cancel(reason, b.now)
 		if errors.Is(err, shared.ErrIllegalTransition) && !strict {
 			continue
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
 		b.events = append(b.events, evs...)
 		if err := b.save(d); err != nil {
-			return err
+			return nil, err
 		}
 		cancelled = append(cancelled, d)
 	}
+	return cancelled, nil
+}
+
+// rebookOff moves every booking off the cancelled departures (ADR 0002 A15).
+func (b *bookingSet) rebookOff(cancelled []*departure.Departure) error {
 	for _, d := range cancelled {
 		if err := b.moveBookingsOff(d); err != nil {
 			return err

@@ -25,6 +25,7 @@ func registerDepartureSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the departure "([^"]*)" holds (\d+) booked packages?$`, w.holdsBooked)
 	sc.Step(`^the departure "([^"]*)" is (SCHEDULED|CLOSED|DEPARTED|ARRIVED|CANCELLED)$`, w.departureIs)
 	sc.Step(`^the assignment "([^"]*)" is booked on "([^"]*)"$`, w.bookedOn)
+	sc.Step(`^the assignment "([^"]*)" is booked on the pickup of lane "([^"]*)" with the cutoff of "([^"]*)"$`, w.bookedOnLaneAtCutoffOf)
 	sc.Step(`^the assignment "([^"]*)" still holds its booking on "([^"]*)"$`, w.stillHoldsBookingOn)
 	sc.Step(`^the assignment "([^"]*)" is in state "([^"]*)"$`, w.assignmentState)
 }
@@ -180,6 +181,31 @@ func (w *world) assignmentState(assignment, state string) error {
 	}
 	if string(s.State) != state {
 		return fmt.Errorf("assignment %s is %s, want %s", assignment, s.State, state)
+	}
+	return nil
+}
+
+// bookedOnLaneAtCutoffOf checks that the assignment is BOOKED on a departure of
+// the lane whose cutoff is the cutoff of the departure alias.
+func (w *world) bookedOnLaneAtCutoffOf(assignment, lane, alias string) error {
+	s, err := w.volumeOf(assignment)
+	if err != nil {
+		return err
+	}
+	if s.State != volume.StateBooked {
+		return fmt.Errorf("assignment %s is %s, want BOOKED", assignment, s.State)
+	}
+	on, err := w.svc.GetDeparture(w.ctx(), string(s.BookedOn))
+	if err != nil {
+		return err
+	}
+	ref, err := w.svc.GetDeparture(w.ctx(), w.depID(alias))
+	if err != nil {
+		return err
+	}
+	if on.LaneID != lane || !on.CutoffAt.Equal(ref.CutoffAt) {
+		return fmt.Errorf("assignment %s is booked on %s (lane %s, cutoff %s), want lane %s at the cutoff of %s (%s)",
+			assignment, on.DepartureID, on.LaneID, on.CutoffAt, lane, alias, ref.CutoffAt)
 	}
 	return nil
 }

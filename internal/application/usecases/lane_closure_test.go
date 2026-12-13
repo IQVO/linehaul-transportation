@@ -142,7 +142,21 @@ func TestClosedLaneMovesThePickupsToAnotherOpenLaneNow(t *testing.T) {
 		t.Fatalf("setup: %d pickups, first on %s", len(pickups), pickups[0].LaneID())
 	}
 	e.lock("asg-1", "n-fc", string(pickups[0].ID()))
+	mark := len(e.outbox.Events())
 	e.must(e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-fc"}))
+	var moved []volume.BookingMoved
+	failed := 0
+	for _, ev := range e.outbox.Events()[mark:] {
+		switch v := ev.(type) {
+		case volume.BookingMoved:
+			moved = append(moved, v)
+		case volume.BookingFailed:
+			failed++
+		}
+	}
+	if failed != 0 || len(moved) != 1 || moved[0].FromDepartureID != pickups[0].ID() {
+		t.Fatalf("one close raised %d BookingFailed and moves %+v, want exactly one BookingMoved from %s", failed, moved, pickups[0].ID())
+	}
 	scheduled := e.listAll(repository.DepartureFilter{State: departure.StateScheduled})
 	if len(scheduled) != 10 {
 		t.Fatalf("scheduled after close = %d, want 10 pickups on the other lane", len(scheduled))
@@ -156,8 +170,24 @@ func TestClosedLaneMovesThePickupsToAnotherOpenLaneNow(t *testing.T) {
 	if vol.State() != volume.StateBooked {
 		t.Fatalf("asg-1 is %s, want re-seated on a lane-ds pickup", vol.State())
 	}
-	if d := e.departure(string(vol.BookedOn())); d.LaneID() != "lane-ds" {
-		t.Fatalf("asg-1 booked on %s (lane %s)", d.ID(), d.LaneID())
+	if d := e.departure(string(vol.BookedOn())); d.LaneID() != "lane-ds" || !d.CutoffAt().Equal(pickups[0].CutoffAt()) {
+		t.Fatalf("asg-1 booked on %s (lane %s, cutoff %s), want the lane-ds pickup at the cutoff %s",
+			d.ID(), d.LaneID(), d.CutoffAt(), pickups[0].CutoffAt())
+	}
+}
+
+func TestACancelledDepartureRebooksOnAPickupWithTheSameCutoff(t *testing.T) {
+	e := newEnv(t)
+	e.lane("lane-1", "n-fc", "n-sc", network.ModeGround, true)
+	e.lane("lane-2", "n-fc", "n-sc", network.ModeGround, true)
+	e.departureOnLane("dep-1", "lane-1", departure.KindPickup, 3*time.Hour, 5)
+	e.departureOnLane("dep-2", "lane-2", departure.KindPickup, 3*time.Hour, 5)
+	e.departureOnLane("dep-3", "lane-2", departure.KindPickup, 27*time.Hour, 5)
+	e.lock("asg-1", "n-fc", "dep-1")
+	_, err := e.svc.CancelDeparture(e.ctx, "dep-1", "weather")
+	e.must(err)
+	if got := e.volume("asg-1").BookedOn(); got != "dep-2" {
+		t.Fatalf("asg-1 moved to %s, want dep-2 (same cutoff as the cancelled dep-1)", got)
 	}
 }
 
