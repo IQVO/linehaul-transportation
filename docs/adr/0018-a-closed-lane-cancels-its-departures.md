@@ -25,6 +25,11 @@ hand through `POST /departures/{id}/cancellations`.
   would cancel the closed lane's unbooked pickups as `PROFILE_REVISED`.
 - **Untouched:** departures already CLOSED, DEPARTED, ARRIVED or CANCELLED, and SCHEDULED ones whose `departsAt` has passed (the trip is
   under way or about to be; dispatch or a planner settles it).
+- **The filter is `departsAt > now`, not the cutoff.** NodeSuspended and NodeRetired cancel the pickups whose `cutoffAt` is after now
+  (`cancelPickupsOf`, A10): a pickup past its cutoff has stopped taking bookings and its packages are being handed over at a node that
+  still exists, so the trip runs. A closed lane is different: no trip runs on it any more, so a departure past its cutoff but not yet
+  left would only strand its bookings and its load. Cancelling it moves those bookings now. A departure whose `departsAt` has passed
+  is already under way and is left to dispatch or a planner.
 - **Bounded pass.** One event cancels at most 500 departures (`maxLaneCancelsPerPass`); past the cap it logs at ERROR and the rest stay
   SCHEDULED for a planner. A 14-day horizon holds far fewer departures per lane.
 - **Idempotency.** A redelivered `LaneClosed` is dropped by the inbox. A second `LaneClosed` (new id) for a lane already CLOSED still runs
