@@ -80,7 +80,7 @@ Source: `internal/domain/departure/events.go`, `internal/domain/load/events.go`,
 
 | Hotspot | State |
 | --- | --- |
-| `BookingFailed` leaves the assignment FAILED in this context (ADR 0002 A14). order-sourcing records it as processed and changes no state (its handler: the departure's own cancellation or capacity events drive re-optimisation); delivery-promise flags the assignment's promise AT_RISK and skips that departure when re-promising (RepromiseOnRisk) | resolved by policy `RetryFailedBooking` ([ADR 0017](../../adr/0017-retry-failed-booking.md)): a FAILED row is re-seated (`BookingMoved` from the failed departure) when a pickup is generated or a pickup gains room; the promise side is handled |
+| `BookingFailed` leaves the assignment FAILED in this context (ADR 0002 A14). order-sourcing records it as processed and changes no state (its handler: the departure's own cancellation or capacity events drive re-optimisation); delivery-promise flags the assignment's promise AT_RISK and skips that departure when re-promising (RepromiseOnRisk) | resolved by policy `RetryFailedBooking` ([ADR 0017](/docs/adr/0017-retry-failed-booking)): a FAILED row is re-seated (`BookingMoved` from the failed departure) when a pickup is generated or a pickup gains room; the promise side is handled |
 | `FulfillmentCancelled` only updates the expected volume (ADR 0002 A16): it never releases the package booked on a departure | accepted assumption |
 | A `LabelVoided` removes the tracking number but keeps the booking (A18) | accepted assumption |
 | Outbox backlog, consumer lag and dead letters are not metered | open, see [Observability](/docs/operations/observability) |
