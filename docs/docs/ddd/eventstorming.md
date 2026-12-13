@@ -41,6 +41,8 @@ flowchart LR
     H1["Hotspot: BookingFailed leaves the assignment FAILED here; order-sourcing records it only, delivery-promise flags the promise AT_RISK"]:::hot
 
     C4["CancelDeparture"]:::command
+    E11(["LaneClosed"]):::event
+    P4{{"CancelOnLaneClosed (ADR 0018)"}}:::policy
     E7(["DepartureCancelled"]):::event
 
     C5["OpenLoad, AddPackage"]:::command
@@ -59,6 +61,8 @@ flowchart LR
     A1 --> E5
     A1 --> E6 --> H1
     NT --> C4
+    NT --> E11 --> P4 --> C4
+    P4 --> P1
     C4 --> A1 --> E7
     C5 --> A3 --> C6 --> E8
     C6 --> C7 --> E9 --> C8 --> E10
@@ -69,11 +73,11 @@ Source: `internal/domain/departure/events.go`, `internal/domain/load/events.go`,
 ## Timeline in words
 
 1. **Network is shaped** (external): node-topology registers nodes, declares profiles with cutoffs, activates vendor fulfillment centres and opens lanes.
-2. **Policy `PickupFromCutoffs`**: every cutoff of a pickup-eligible node gets a PICKUP departure for the horizon, and stale unbooked ones are cancelled when the profile changes.
+2. **Policy `PickupFromCutoffs`**: every cutoff of a pickup-eligible node gets a PICKUP departure for the horizon, and stale unbooked ones are cancelled when the profile changes. It also runs when a lane opens or closes, so a node whose default lane closed gets its pickups on another open lane at once.
 3. **Planner defines a lane schedule**; **policy `HorizonRoll`** turns its slots into LINEHAUL or AIR departures every `GENERATE_INTERVAL`. `DepartureScheduled` is the first event other contexts see.
 4. **Order-sourcing locks an assignment**; **policy `BookOnLock`** books one package, or moves the booking, or fails it.
    **Policy `RetryFailedBooking`** re-seats a FAILED assignment, oldest failure first, when a new pickup is generated or a pickup gains capacity (ADR 0017).
-5. **A departure may be cancelled** by the planner or by a node leaving service: its bookings are rebooked.
+5. **A departure may be cancelled** by the planner, by a node leaving service, or by its lane closing (**policy `CancelOnLaneClosed`**, ADR 0018: every SCHEDULED departure of the lane that has not left is cancelled with reason `LANE_CLOSED`, the origin's pickups are re-planned, then each booking moves). Its bookings are rebooked on the next pickup from the cancelled cutoff inclusive (`BookingMoved`), or fail (`BookingFailed`).
 6. **Operators build the load**: open, add packages, close (the departure closes with it), dispatch (departure leaves), receive (departure arrives).
 
 ## Hotspots

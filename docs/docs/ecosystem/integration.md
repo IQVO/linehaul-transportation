@@ -36,7 +36,7 @@ Source: `internal/adapters/inbound/kafka/handlers.go`, `consumer.go`; contract c
 | node-topology | `...node.NodeOperationalProfileDeclared` | `nodeId`, `profileRevision`, `timezone`, `operatingHoursByDay`, `holidays`, `cutoffs[]`, `throughputCap` | Stores the profile, re-plans pickups |
 | node-topology | `...node.NodeActivated`, `NodeSuspended`, `NodeRetired` | `nodeId` | Pickups generated or cancelled |
 | node-topology | `...lane.LaneOpened` | `laneId`, `originNodeId`, `destinationNodeId`, `mode` (GROUND or AIR), `nominalTransitMinutes` | Creates or refreshes the lane view |
-| node-topology | `...lane.LaneClosed` | `laneId` | Lane closed: no new departures |
+| node-topology | `...lane.LaneClosed` | `laneId` | Lane closed: no new departures; its SCHEDULED departures not yet left are cancelled (`DepartureCancelled`, reason `LANE_CLOSED`), the origin's pickups are re-planned on another open lane and the bookings are rebooked (`BookingMoved` or `BookingFailed`), ADR 0018 |
 | order-sourcing | `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode` | `assignmentId`, `releaseNo`, `orderId`, `groupNo`, `nodeId`, `pickupDepartureId` | Records the expected volume |
 | order-sourcing | `...assignment.FulfillmentReassigned` | `assignmentId`, `toNodeId` | Updates the node |
 | order-sourcing | `...assignment.FulfillmentLocked` | `assignmentId`, `orderId`, `groupNo`, `nodeId`, `pickupDepartureId`, optional `consolidatedInto` | Books capacity (`BookOnLock`); a lock with `consolidatedInto` (a follower of a merged package) books nothing, the carrier's lock books the one package (ADR 0014) |

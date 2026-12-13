@@ -48,7 +48,7 @@ The network-level view of this context (its neighbours and the model it is built
   next horizon roll; retire a schedule.
 - **Departures**: a 14-day horizon of `LINEHAUL` and `AIR` departures from the lane schedules, and a `PICKUP` departure at every cutoff of an ACTIVE
   vendor fulfillment center (toward the destination of its default outbound lane). Each keeps booked and remaining capacity; the planner can
-  cancel one or change its capacity.
+  cancel one or change its capacity. A closed lane cancels its departures that have not left and rebooks their bookings (ADR 0018).
 - **Bookings**: a locked assignment books one package on its pickup departure; if the departure cannot hold it the booking moves to the next pickup
   from the same origin (`BookingMoved`) or fails (`BookingFailed`). A failed booking is re-seated (`BookingMoved` from the failed departure) when a new pickup is generated or a pickup gains capacity (ADR 0017). Line-haul and air legs are booked when the package is loaded.
 - **Loads**: open a load on a departure, add packages, close, dispatch and receive it. Dispatch and receive record the departure and the arrival of the trip.
