@@ -27,10 +27,13 @@ hand through `POST /departures/{id}/cancellations`.
   Cancelling first keeps step 2 from cancelling the closed lane's unbooked pickups as `PROFILE_REVISED`; all the lane's departures are
   cancelled before any booking moves, so a booking never lands on another departure of the closed lane. A lane with nothing left to
   cancel is a no-op (no re-plan, no event).
-- **Same-cutoff rebook for every cancellation (amends ADR 0002 A15).** A booking that leaves a CANCELLED departure searches from that
-  departure's cutoff inclusive, whatever cancelled it (planner, node suspension, profile revision, lane closure), and policy
-  RetryFailedBooking (ADR 0017) does the same for a row that FAILED with `DEPARTURE_CANCELLED`. A booking refused by a FULL or CLOSED
-  departure still needs a strictly later cutoff (A14).
+- **Same-cutoff rebook (amends ADR 0002 A14, A15).** A booking that leaves a CANCELLED departure searches from that departure's cutoff
+  inclusive, whatever cancelled it (planner, node suspension, profile revision, lane closure). A booking refused by a FULL departure
+  does the same, never taking the full departure itself: a pickup with the same cutoff on another lane that has room is as good a seat.
+  Policy RetryFailedBooking (ADR 0017) applies the same rule to a row that FAILED with `DEPARTURE_CANCELLED` or `DEPARTURE_FULL`, so
+  raising the capacity of the failed departure itself still does not re-seat on it. A booking refused by a CLOSED departure (its load
+  closed) keeps the strictly later cutoff: the same-cutoff trip is being loaded. Every search also keeps `cutoffAt > now`, so a pickup
+  past its own cutoff is never a target.
 - **Untouched:** departures already CLOSED, DEPARTED, ARRIVED or CANCELLED, and SCHEDULED ones whose `departsAt` has passed (the trip is
   under way or about to be; dispatch or a planner settles it).
 - **The filter is `departsAt > now`, not the cutoff.** NodeSuspended and NodeRetired cancel the pickups whose `cutoffAt` is after now
