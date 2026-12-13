@@ -191,6 +191,13 @@ func depScheduledByLane(t *testing.T, f Fixture) {
 	}, true, at)
 	noErr(t, err)
 	noErr(t, f.Departures.Save(ctx, other))
+	late, _, err := departure.Schedule(departure.Spec{
+		ID: "dep-late", LaneID: "lane-3", Kind: departure.KindLinehaul, OriginNodeID: nodeSC, DestinationNodeID: nodeSC,
+		OriginType: network.SortationCenter, DestinationType: network.SortationCenter,
+		CutoffAt: at.Add(time.Hour), DepartsAt: at.Add(3 * time.Hour), ArrivesAt: at.Add(5 * time.Hour), CapacityPackages: 1,
+	}, true, at)
+	noErr(t, err)
+	noErr(t, f.Departures.Save(ctx, late))
 	cancelled, _ := f.Departures.Get(ctx, "dep-c")
 	_, _ = cancelled.Cancel("LANE_CLOSED", at)
 	noErr(t, f.Departures.Save(ctx, cancelled))
@@ -206,6 +213,7 @@ func depScheduledByLane(t *testing.T, f Fixture) {
 		{"limit", byLane("lane-1", at, 1), depA},
 		{"other lane", byLane("lane-2", at, 10), "dep-e"},
 		{"unknown lane", byLane("lane-9", at, 10), ""},
+		{"past its cutoff, not yet left", byLane("lane-3", at.Add(2*time.Hour), 10), "dep-late"},
 	}
 	for _, c := range cases {
 		if c.got != c.want {

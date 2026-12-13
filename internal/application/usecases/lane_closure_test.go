@@ -160,3 +160,27 @@ func TestClosedLaneMovesThePickupsToAnotherOpenLaneNow(t *testing.T) {
 		t.Fatalf("asg-1 booked on %s (lane %s)", d.ID(), d.LaneID())
 	}
 }
+
+// pastCutoffDeparture saves a SCHEDULED departure of lane-1 that cuts off at
+// t0+1h and leaves at t0+3h.
+func (e *env) pastCutoffDeparture(id string) {
+	e.t.Helper()
+	d, _, err := departure.Schedule(departure.Spec{
+		ID: departure.ID(id), LaneID: "lane-1", Kind: departure.KindLinehaul, OriginNodeID: "n-fc", DestinationNodeID: "n-sc",
+		OriginType: network.FulfillmentCenter, DestinationType: network.SortationCenter,
+		CutoffAt: t0.Add(time.Hour), DepartsAt: t0.Add(3 * time.Hour), ArrivesAt: t0.Add(5 * time.Hour), CapacityPackages: 5,
+	}, true, t0)
+	e.must(err)
+	e.must(e.store.Departures().Save(e.ctx, d))
+}
+
+func TestClosedLaneCancelsADeparturePastItsCutoffThatHasNotLeft(t *testing.T) {
+	e := newEnv(t)
+	e.lane("lane-1", "n-fc", "n-sc", network.ModeGround, true)
+	e.pastCutoffDeparture("dep-late")
+	e.clock.Set(t0.Add(2 * time.Hour))
+	e.must(e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-1"}))
+	if got := e.departure("dep-late").State(); got != departure.StateCancelled {
+		t.Fatalf("a departure past its cutoff but not yet left is %s, want CANCELLED", got)
+	}
+}
