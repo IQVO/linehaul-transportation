@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/claudioed/linehaul-transportation/internal/application/repository"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
@@ -127,5 +128,35 @@ func TestLaneClosedCancelsAtMostOnePassAndLogsTheRest(t *testing.T) {
 	}
 	if got := e.departure("dep-500").State(); got != departure.StateScheduled {
 		t.Fatalf("the departure past the cap is %s, want SCHEDULED", got)
+	}
+}
+
+func TestClosedLaneMovesThePickupsToAnotherOpenLaneNow(t *testing.T) {
+	e := newEnv(t)
+	e.pickupWorld()
+	e.node("n-ds", network.DeliveryStation, network.OperatorNetwork, network.StatusActive)
+	e.lane("lane-ds", "n-fc", "n-ds", network.ModeGround, true)
+	e.generate()
+	pickups := e.listAll(repository.DepartureFilter{State: departure.StateScheduled})
+	if len(pickups) != 10 || pickups[0].LaneID() != "lane-fc" {
+		t.Fatalf("setup: %d pickups, first on %s", len(pickups), pickups[0].LaneID())
+	}
+	e.lock("asg-1", "n-fc", string(pickups[0].ID()))
+	e.must(e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-fc"}))
+	scheduled := e.listAll(repository.DepartureFilter{State: departure.StateScheduled})
+	if len(scheduled) != 10 {
+		t.Fatalf("scheduled after close = %d, want 10 pickups on the other lane", len(scheduled))
+	}
+	for _, d := range scheduled {
+		if d.LaneID() != "lane-ds" {
+			t.Fatalf("%s is on %s, want lane-ds", d.ID(), d.LaneID())
+		}
+	}
+	vol := e.volume("asg-1")
+	if vol.State() != volume.StateBooked {
+		t.Fatalf("asg-1 is %s, want re-seated on a lane-ds pickup", vol.State())
+	}
+	if d := e.departure(string(vol.BookedOn())); d.LaneID() != "lane-ds" {
+		t.Fatalf("asg-1 booked on %s (lane %s)", d.ID(), d.LaneID())
 	}
 }

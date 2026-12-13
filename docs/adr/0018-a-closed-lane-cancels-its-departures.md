@@ -18,6 +18,11 @@ hand through `POST /departures/{id}/cancellations`.
   (`bookingSet.cancel`), so each one raises `DepartureCancelled` with reason **`LANE_CLOSED`** and every assignment booked on it is
   rebooked on the next pickup of the same origin (`BookingMoved`) or fails (`BookingFailed`, reason `DEPARTURE_CANCELLED`), as in A15.
   All the lane's departures are cancelled before any booking moves, so a booking never moves onto another departure of the closed lane.
+- **Pickups are re-planned at once.** After the cancellation, the same unit of work runs policy `PickupFromCutoffs` (`ensurePickups`)
+  for the lane's origin node. When the node has another open outbound lane, its pickups are scheduled on it now (pickup ids carry the
+  lane id, so they do not collide with the cancelled ones), and policy RetryFailedBooking (ADR 0017) re-seats the bookings the
+  cancellation failed (`BookingFailed` then `BookingMoved` from the failed departure). Cancelling first matters: re-planning first
+  would cancel the closed lane's unbooked pickups as `PROFILE_REVISED`.
 - **Untouched:** departures already CLOSED, DEPARTED, ARRIVED or CANCELLED, and SCHEDULED ones whose `departsAt` has passed (the trip is
   under way or about to be; dispatch or a planner settles it).
 - **Bounded pass.** One event cancels at most 500 departures (`maxLaneCancelsPerPass`); past the cap it logs at ERROR and the rest stay
@@ -35,5 +40,6 @@ hand through `POST /departures/{id}/cancellations`.
   delivery-promise flags the promise at risk.
 - A node whose only outbound lane closes gets no new pickups (no default outbound lane, A8); its bookings fail and wait for policy
   RetryFailedBooking (ADR 0017) once a lane opens again.
-- Pickups of a node with a second open lane are not re-planned onto it by the close itself; the next `HorizonRoll` does.
+- A node with a second open lane gets its pickups on it in the same transaction as the close; a booked assignment can see a
+  `BookingFailed` followed by a `BookingMoved` for one close.
 - The `system/<version>` asset bundle is not rebuilt by this change.

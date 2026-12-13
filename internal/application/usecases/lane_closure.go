@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
+	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 )
 
@@ -11,6 +12,21 @@ import (
 // with more future departures is logged at ERROR and the rest stay SCHEDULED
 // for a planner (ADR 0018).
 const maxLaneCancelsPerPass = 500
+
+// closeLane cancels the lane's future departures, then re-plans the pickups of
+// its origin (policy PickupFromCutoffs): when the node has another open
+// outbound lane the pickups are scheduled on it now, and policy
+// RetryFailedBooking re-seats the bookings that the cancellation failed
+// (ADR 0017, ADR 0018). Cancelling first keeps the pickups of the closed lane
+// from being cancelled as PROFILE_REVISED by the re-plan.
+func (s *Service) closeLane(ctx context.Context, lane network.LaneView) ([]shared.Event, error) {
+	evs, err := s.cancelDeparturesOfLane(ctx, lane.ID)
+	if err != nil {
+		return nil, err
+	}
+	planned, err := s.ensurePickups(ctx, lane.Origin)
+	return append(evs, planned...), err
+}
 
 // cancelDeparturesOfLane is policy CancelOnLaneClosed (ADR 0018): every
 // SCHEDULED departure of the closed lane that has not left yet is cancelled
