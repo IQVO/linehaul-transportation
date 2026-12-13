@@ -38,8 +38,13 @@ The chart also has an optional `frontend` component (nginx serving the `linehaul
 - **Three Kafka consumers** (`internal/adapters/inbound/kafka/consumer.go`), each under its own mandatory consumer group.
 - **Horizon roll (the generation sweep)**: `GenerateDepartures` (`internal/application/usecases/generate.go`) runs once at boot and then every
   `GENERATE_INTERVAL`; it extends the 14-day departure horizon of every ACTIVE lane schedule and pickup-eligible vendor node. A rerun schedules
-  nothing new (ADR 0002 A1/A6), which is why it is safe that it runs in every replica. Each run logs `horizon roll` at INFO with `scheduled` and
-  `failed` counts. There is no separate sweeper job or CronJob.
+  nothing new (ADR 0002 A1/A6), which is why it is safe that it runs in every replica. The same roll runs policy `CancelOnLaneClosed`
+  (ADR 0018) for at most 100 CLOSED lanes that still have SCHEDULED departures ahead, one transaction per lane: it cancels them
+  (`DepartureCancelled`, reason `LANE_CLOSED`), re-plans the origin's pickups and rebooks their bookings. The first roll after the release that
+  brings this policy does a one-time burst for lanes closed before it (only departures planned before each close and still ahead, so lanes
+  closed in the last ~14 days). Two replicas rolling at once can conflict on the same lane: the conflict is retried once, and a lane that still
+  conflicts is counted in `failed` and finished by the next roll. Each run logs `horizon roll` at INFO with `scheduled` and `failed` counts.
+  There is no separate sweeper job or CronJob.
 
 The relay, the horizon roll and the consumers are workers: if any of them returns on its own, the process exits non-zero so Kubernetes restarts it
 (`cmd/api/serve.go`: `startWorkers` / `serveUntilSignal`).
@@ -175,7 +180,10 @@ Table `outbox_events` (columns that matter: `published_at TIMESTAMPTZ`, `attempt
 ### Generation sweep not producing
 
 - **Symptom**: departures stop appearing although lane schedules or vendor nodes exist.
-- **Diagnosis**: every run logs `horizon roll` with `scheduled`/`failed`. `failed > 0` names the broken schedule or node in the following log lines.
+- **Diagnosis**: every run logs `horizon roll` with `scheduled`/`failed`. `failed > 0` names the broken schedule, node or closed lane in the
+  following log lines; a `closed lane` line right after a multi-replica boot is usually a version conflict between replicas sweeping the same
+  lane, which the next roll finishes. A burst of `DepartureCancelled` with reason `LANE_CLOSED` on the first roll after the release is the
+  one-time sweep of lanes closed earlier (ADR 0018).
   `scheduled = 0` with `failed = 0` means the horizon is already full (a rerun schedules nothing new by design), no ACTIVE lane schedule
   (`lane_schedules.state`), no OPEN lane or known node (`lane_views`, `node_views`), or no pickup-eligible node; confirm `GENERATE_INTERVAL` was not stretched.
 - **Action**: fix the schedule or node named in the logs; the next roll picks it up. A restart forces an immediate pass (the roll also runs at boot).

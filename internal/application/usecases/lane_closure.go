@@ -2,6 +2,9 @@ package usecases
 
 import (
 	"context"
+	"errors"
+
+	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
@@ -67,16 +70,27 @@ func (s *Service) cancelDeparturesOfLane(ctx context.Context, b *bookingSet, lan
 	return b.cancelOnly(ids, ReasonLaneClosed, false)
 }
 
-// sweepClosedLanes runs policy CancelOnLaneClosed for every CLOSED lane, each
-// in its own unit of work, so the departures a capped pass left are cancelled
-// on the next HorizonRoll (ADR 0018). A failing lane is counted and logged.
+// maxClosedLanesPerRoll bounds the CLOSED lanes one HorizonRoll sweeps; the
+// rest wait for the next roll (ADR 0018).
+const maxClosedLanesPerRoll = 100
+
+// sweepClosedLanes runs policy CancelOnLaneClosed for the CLOSED lanes that
+// still have SCHEDULED departures ahead (at most maxClosedLanesPerRoll), each
+// in its own unit of work, so what a capped pass or an older closure left is
+// cancelled on the next HorizonRoll (ADR 0018). A version conflict (another
+// replica's roll got there first) is retried once; a lane that still fails is
+// counted in Failed and logged, and the next roll finishes it.
 func (s *Service) sweepClosedLanes(ctx context.Context, rep *GenerateReport) error {
-	lanes, err := s.Lanes.ListClosed(ctx)
+	lanes, err := s.Lanes.ListClosedWithScheduled(ctx, s.Clock.Now(), maxClosedLanesPerRoll)
 	if err != nil {
 		return err
 	}
 	for _, lane := range lanes {
-		err := s.write(ctx, func(ctx context.Context) ([]shared.Event, error) { return s.closeLane(ctx, lane) })
+		sweep := func(ctx context.Context) ([]shared.Event, error) { return s.closeLane(ctx, lane) }
+		err := s.write(ctx, sweep)
+		if errors.Is(err, ports.ErrConcurrentUpdate) {
+			err = s.write(ctx, sweep)
+		}
 		rep.add(0, err)
 		s.logFailure(ctx, "closed lane", lane.ID, err)
 	}

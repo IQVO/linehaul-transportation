@@ -44,9 +44,12 @@ hand through `POST /departures/{id}/cancellations`.
   left would only strand its bookings and its load. Cancelling it moves those bookings now. A departure whose `departsAt` has passed
   is already under way and is left to dispatch or a planner.
 - **Bounded pass, self-healing.** One pass cancels at most 500 departures (`maxLaneCancelsPerPass`); past the cap it logs at ERROR.
-  Policy `HorizonRoll` (`GenerateDepartures`) runs the same pass for every CLOSED lane (`LaneViewRepository.ListClosed`), one unit of
-  work per lane, so the rest is cancelled on the next roll. A 14-day horizon holds far fewer departures per lane. The same sweep
-  cancels the departures of lanes that closed before this decision.
+  Policy `HorizonRoll` (`GenerateDepartures`) runs the same pass for at most 100 CLOSED lanes that still have a SCHEDULED departure
+  leaving after now (`LaneViewRepository.ListClosedWithScheduled(departsAfter, limit)`, an `EXISTS` probe served by
+  `idx_departures_lane_state_departs`), one unit of work per lane, so the rest is cancelled on the next roll and a lane with nothing left
+  costs nothing. A 14-day horizon holds far fewer departures per lane. The first roll after this release is a one-time burst that cancels
+  the departures of lanes closed before this decision. A version conflict with another replica sweeping the same lane is retried once;
+  a lane that still conflicts is counted in `failed` and logged, and the next roll finishes it.
 - **Idempotency.** A redelivered `LaneClosed` is dropped by the inbox. A second `LaneClosed` (new id) for a lane already CLOSED still runs
   the pass; it finds nothing SCHEDULED ahead and raises nothing, and it would cancel leftovers planned before this decision.
 - **New port method** `DepartureRepository.ListScheduledByLane(laneId, departsAfter, limit)`, ordered by `departsAt` then id (Postgres,

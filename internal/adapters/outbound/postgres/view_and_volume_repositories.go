@@ -129,11 +129,14 @@ func (r *LaneViewRepo) list(ctx context.Context, column, nodeID string) ([]netwo
 	return scanLanes(rows)
 }
 
-// ListClosed implements ports.LaneViewRepository.
-func (r *LaneViewRepo) ListClosed(ctx context.Context) ([]network.LaneView, error) {
-	rows, err := queryFor(ctx, r.pool).Query(ctx, `SELECT `+laneColumns+` FROM lane_views WHERE NOT open ORDER BY id`)
+// ListClosedWithScheduled implements ports.LaneViewRepository. The EXISTS
+// probe is served by idx_departures_lane_state_departs.
+func (r *LaneViewRepo) ListClosedWithScheduled(ctx context.Context, departsAfter time.Time, limit int) ([]network.LaneView, error) {
+	rows, err := queryFor(ctx, r.pool).Query(ctx, `SELECT `+laneColumns+` FROM lane_views l WHERE NOT l.open
+		AND EXISTS (SELECT 1 FROM departures d WHERE d.lane_id = l.id AND d.state = $1 AND d.departs_at > $2)
+		ORDER BY l.id LIMIT $3`, string(departure.StateScheduled), departsAfter.UTC(), limit)
 	if err != nil {
-		return nil, fmt.Errorf("list closed lanes: %w", err)
+		return nil, fmt.Errorf("list closed lanes with scheduled departures: %w", err)
 	}
 	return scanLanes(rows)
 }

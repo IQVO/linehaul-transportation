@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
+	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 )
@@ -158,11 +159,7 @@ func laneViews(t *testing.T, f Fixture) {
 	if ids(byOrigin) != "l-1 l-2" || ids(byDest) != "l-2 l-3" || len(none) != 0 || none == nil {
 		t.Fatalf("lists: %q %q %v", ids(byOrigin), ids(byDest), none)
 	}
-	closedLanes, err := f.Lanes.ListClosed(ctx)
-	noErr(t, err)
-	if len(closedLanes) != 1 || closedLanes[0] != got {
-		t.Fatalf("closed lanes: %q", ids(closedLanes))
-	}
+	closedLaneSweep(t, f)
 	closed := got
 	closed.Open = true
 	noErr(t, f.Lanes.Save(ctx, closed))
@@ -194,3 +191,57 @@ func inboxClaim(t *testing.T, f Fixture) {
 }
 
 var errBoom = errors.New("boom")
+
+// closedLaneSweep: ListClosedWithScheduled keeps the CLOSED lanes that still
+// have a SCHEDULED departure leaving after the instant, by lane id, at most limit.
+func closedLaneSweep(t *testing.T, f Fixture) {
+	t.Helper()
+	ctx := context.Background()
+	for _, l := range []network.LaneView{
+		{ID: "c-1", Origin: "a", Destination: "b", Mode: network.ModeGround, TransitMinutes: 60},
+		{ID: "c-2", Origin: "a", Destination: "b", Mode: network.ModeGround, TransitMinutes: 60},
+		{ID: "c-3", Origin: "a", Destination: "b", Mode: network.ModeGround, TransitMinutes: 60},
+		{ID: "o-1", Origin: "a", Destination: "b", Mode: network.ModeGround, TransitMinutes: 60, Open: true},
+	} {
+		noErr(t, f.Lanes.Save(ctx, l))
+	}
+	save := func(id, lane string, in time.Duration, cancel bool) {
+		d, _, err := departure.Schedule(departure.Spec{
+			ID: departure.ID(id), LaneID: lane, Kind: departure.KindLinehaul, OriginNodeID: "a", DestinationNodeID: "b",
+			OriginType: network.SortationCenter, DestinationType: network.SortationCenter,
+			CutoffAt: at.Add(in), DepartsAt: at.Add(in), ArrivesAt: at.Add(in + time.Hour), CapacityPackages: 1,
+		}, true, at)
+		noErr(t, err)
+		noErr(t, f.Departures.Save(ctx, d))
+		if cancel {
+			_, err = d.Cancel("LANE_CLOSED", at)
+			noErr(t, err)
+			noErr(t, f.Departures.Save(ctx, d))
+		}
+	}
+	save("d-c1", "c-1", 3*time.Hour, false) // closed, scheduled ahead
+	save("d-c2", "c-2", 3*time.Hour, true)  // closed, only a cancelled one
+	save("d-c3", "c-3", time.Hour, false)   // closed, scheduled but left before the instant
+	save("d-c3b", "c-3", 5*time.Hour, false)
+	save("d-o1", "o-1", 3*time.Hour, false) // open lane
+	got := func(after time.Time, limit int) string {
+		t.Helper()
+		ls, err := f.Lanes.ListClosedWithScheduled(ctx, after, limit)
+		noErr(t, err)
+		var out []string
+		for _, l := range ls {
+			out = append(out, l.ID)
+		}
+		return strings.Join(out, " ")
+	}
+	for _, c := range []struct{ name, got, want string }{
+		{"closed lanes with a scheduled departure ahead", got(at, 10), "c-1 c-3"},
+		{"departsAfter is exclusive", got(at.Add(3*time.Hour), 10), "c-3"},
+		{"limit", got(at, 1), "c-1"},
+		{"nothing ahead", got(at.Add(9*time.Hour), 10), ""},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, c.got, c.want)
+		}
+	}
+}

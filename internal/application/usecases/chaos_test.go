@@ -178,11 +178,11 @@ func (r cLanes) ListByDestination(ctx context.Context, id string) ([]network.Lan
 	return r.in.ListByDestination(ctx, id)
 }
 
-func (r cLanes) ListClosed(ctx context.Context) ([]network.LaneView, error) {
+func (r cLanes) ListClosedWithScheduled(ctx context.Context, after time.Time, limit int) ([]network.LaneView, error) {
 	if err := r.c.hit(); err != nil {
 		return nil, err
 	}
-	return r.in.ListClosed(ctx)
+	return r.in.ListClosedWithScheduled(ctx, after, limit)
 }
 
 func (r cLanes) Save(ctx context.Context, l network.LaneView) error {
