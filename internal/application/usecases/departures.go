@@ -113,25 +113,34 @@ func (s *Service) CancelDeparture(ctx context.Context, id, reason string) (views
 }
 
 // ChangeDepartureCapacity sets the package capacity of a SCHEDULED departure
-// (gap G28, ADR 0002 A23).
+// (gap G28, ADR 0002 A23). A pickup that gains room runs policy
+// RetryFailedBooking for its origin node (ADR 0017).
 func (s *Service) ChangeDepartureCapacity(ctx context.Context, id string, capacity int) (views.Departure, error) {
 	var out views.Departure
 	err := s.write(ctx, func(ctx context.Context) ([]shared.Event, error) {
-		d, err := s.Departures.Get(ctx, departure.ID(id))
+		b := s.newBookingSet(ctx)
+		d, err := b.dep(departure.ID(id))
 		if err != nil {
 			return nil, err
 		}
-		evs, err := d.ChangeCapacity(capacity, s.Clock.Now())
+		before := d.Remaining()
+		evs, err := d.ChangeCapacity(capacity, b.now)
 		if err != nil {
 			return nil, err
 		}
 		if len(evs) > 0 {
-			if err := s.Departures.Save(ctx, d); err != nil {
+			if err := b.save(d); err != nil {
+				return nil, err
+			}
+		}
+		// A pickup that gains room may seat an assignment that failed (ADR 0017).
+		if d.Kind() == departure.KindPickup && d.Remaining() > before {
+			if err := b.retryFailed(d.OriginNodeID()); err != nil {
 				return nil, err
 			}
 		}
 		out = views.FromDeparture(d)
-		return evs, nil
+		return append(evs, b.events...), nil
 	})
 	return out, err
 }

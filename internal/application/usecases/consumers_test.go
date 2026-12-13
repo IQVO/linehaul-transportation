@@ -547,3 +547,134 @@ func TestConsumersRetryOptimisticConflicts(t *testing.T) {
 		t.Fatal("the failed attempts must not claim the event")
 	}
 }
+
+// ---- policy RetryFailedBooking (ADR 0017) ----------------------------------
+
+// failedWorld locks n assignments on a full-by-capacity pickup so that every
+// one of them FAILS (no other pickup exists yet).
+func (e *env) failedWorld(n int) {
+	e.t.Helper()
+	e.pickupWorld()
+	e.departureAt("dep-1", departure.KindPickup, time.Hour, 0)
+	for i := 1; i <= n; i++ {
+		e.clock.Set(t0.Add(time.Duration(i) * time.Minute))
+		e.lock(fmt.Sprintf("asg-%d", i), "n-fc", "dep-1")
+		if e.volume(fmt.Sprintf("asg-%d", i)).State() != volume.StateFailed {
+			e.t.Fatalf("asg-%d must fail", i)
+		}
+	}
+}
+
+func movedEvents(e *env, mark int) []volume.BookingMoved {
+	var out []volume.BookingMoved
+	for _, ev := range e.outbox.Events()[mark:] {
+		if m, ok := ev.(volume.BookingMoved); ok {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func TestNewPickupReseatsAFailedBooking(t *testing.T) {
+	e := newEnv(t)
+	e.failedWorld(1)
+	if got := len(eventsOf[volume.BookingFailed](e)); got != 1 {
+		t.Fatalf("BookingFailed = %d", got)
+	}
+	mark := len(e.outbox.Events())
+	e.generate()
+	v := e.volume("asg-1")
+	if v.State() != volume.StateBooked || v.BookedOn() == "" || v.BookedOn() == "dep-1" {
+		t.Fatalf("volume = %+v", v.Snapshot())
+	}
+	moved := movedEvents(e, mark)
+	if len(moved) != 1 || moved[0].FromDepartureID != "dep-1" || moved[0].ToDepartureID != v.BookedOn() || moved[0].AssignmentID != "asg-1" {
+		t.Fatalf("moved = %+v", moved)
+	}
+	if got := len(eventsOf[volume.BookingFailed](e)); got != 1 {
+		t.Fatalf("no second BookingFailed: %d", got)
+	}
+	if e.departure(string(v.BookedOn())).Booked() != 1 {
+		t.Fatal("the new pickup holds the package")
+	}
+	// a second pass is a no-op
+	mark = len(e.outbox.Events())
+	e.generate()
+	if len(movedEvents(e, mark)) != 0 || len(e.outbox.Events()) != mark {
+		t.Fatalf("second pass published %v", e.eventNames()[mark:])
+	}
+}
+
+func TestCapacityRaiseReseatsAFailedBooking(t *testing.T) {
+	e := newEnv(t)
+	e.failedWorld(1)
+	e.departureAt("dep-2", departure.KindPickup, 5*time.Hour, 0)
+	mark := len(e.outbox.Events())
+	_, err := e.svc.ChangeDepartureCapacity(e.ctx, "dep-2", 1)
+	e.must(err)
+	v := e.volume("asg-1")
+	if v.State() != volume.StateBooked || v.BookedOn() != "dep-2" {
+		t.Fatalf("volume = %+v", v.Snapshot())
+	}
+	moved := movedEvents(e, mark)
+	if len(moved) != 1 || moved[0].FromDepartureID != "dep-1" || moved[0].ToDepartureID != "dep-2" {
+		t.Fatalf("moved = %+v", moved)
+	}
+	if got := len(eventsOf[volume.BookingFailed](e)); got != 1 {
+		t.Fatalf("BookingFailed = %d", got)
+	}
+}
+
+func TestNoRoomLeavesTheFailedBookingQuietly(t *testing.T) {
+	e := newEnv(t)
+	e.failedWorld(1)
+	mark := len(e.outbox.Events())
+	// a raise that gives no room, and a drop of an unrelated pickup
+	e.departureAt("dep-2", departure.KindPickup, 5*time.Hour, 0)
+	_, err := e.svc.ChangeDepartureCapacity(e.ctx, "dep-2", 0)
+	e.must(err)
+	for _, ev := range e.outbox.Events()[mark:] {
+		if ev.EventName() == "BookingMoved" || ev.EventName() == "BookingFailed" {
+			t.Fatalf("unexpected %s", ev.EventName())
+		}
+	}
+	if e.volume("asg-1").State() != volume.StateFailed {
+		t.Fatal("still FAILED")
+	}
+}
+
+func TestRetryFailedIsFirstFailedFirstServed(t *testing.T) {
+	e := newEnv(t)
+	e.failedWorld(3)
+	e.departureAt("dep-2", departure.KindPickup, 5*time.Hour, 0)
+	_, err := e.svc.ChangeDepartureCapacity(e.ctx, "dep-2", 2)
+	e.must(err)
+	var order []string
+	for _, m := range movedEvents(e, 0) {
+		order = append(order, m.AssignmentID)
+	}
+	if len(order) != 2 || order[0] != "asg-1" || order[1] != "asg-2" {
+		t.Fatalf("order = %v", order)
+	}
+	if e.volume("asg-3").State() != volume.StateFailed {
+		t.Fatal("the youngest failure waits")
+	}
+}
+
+func TestRetryFailedStopsAtTheFirstRowWithoutRoom(t *testing.T) {
+	e := newEnv(t)
+	e.failedWorld(3)
+	e.departureAt("dep-2", departure.KindPickup, 5*time.Hour, 1)
+	_, err := e.svc.ChangeDepartureCapacity(e.ctx, "dep-2", 2)
+	e.must(err)
+	states := []volume.State{}
+	for _, a := range []string{"asg-1", "asg-2", "asg-3"} {
+		states = append(states, e.volume(a).State())
+	}
+	if states[0] != volume.StateBooked || states[1] != volume.StateBooked || states[2] != volume.StateFailed {
+		t.Fatalf("states = %v", states)
+	}
+	if got := len(eventsOf[volume.BookingFailed](e)); got != 3 {
+		t.Fatalf("no repeated BookingFailed: %d", got)
+	}
+}

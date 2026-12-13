@@ -413,7 +413,7 @@ components:
       name: BookingMoved
       title: A booked assignment moved to the next departure from the same origin
       summary: A booked assignment moved to the next departure from the same origin.
-      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved`; stream `events`; subject and key = toDepartureId. Gap G14 (contracts-delta E13). Raised when the pickup departure named by FulfillmentLocked cannot hold the booking (cancelled, closed, full or unknown) or a booked departure is cancelled, and the next SCHEDULED departure from the same origin takes it. The node never changes after lock. Subject and key: `toDepartureId`. Consumers: delivery-promise, order-sourcing (re-promise).'
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved`; stream `events`; subject and key = toDepartureId. Gap G14 (contracts-delta E13). Raised when the pickup departure named by FulfillmentLocked cannot hold the booking (cancelled, closed, full or unknown) or a booked departure is cancelled, and the next SCHEDULED departure from the same origin takes it. The node never changes after lock. Also raised when a FAILED assignment is re-seated because a pickup was generated or gained room (policy RetryFailedBooking, ADR 0017): `fromDepartureId` is then the departure it failed on. Subject and key: `toDepartureId`. Consumers: delivery-promise, order-sourcing (re-promise).'
       contentType: application/cloudevents+json
       tags:
       - name: departure

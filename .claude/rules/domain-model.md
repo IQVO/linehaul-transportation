@@ -14,7 +14,8 @@ campaign. Invariants, transitions and every assumption the model left open are i
 - **LaneSchedule** — the weekly slots (`dayOfWeek`, local cutoff, departs, arrives, `capacityPackages`) of a lane; a redefinition replaces the slots.
 - **Load** — the packages (tracking numbers) consolidated onto one departure at its origin node; at most one load per departure (A19).
 - **Booking** — one package of an assignment held on a departure; `BookingMoved` when it was moved to the next pickup from the same origin,
-  `BookingFailed` when none fits.
+  `BookingFailed` when none fits. A FAILED row keeps `failedOn/failedReason/failedAt`; policy `RetryFailedBooking` (ADR 0017) re-seats it
+  with `BookingMoved` when a pickup is generated or gains room (`ensurePickups`, `ChangeDepartureCapacity`) and never calls `Fail` again.
 - **Pickup** — a `PICKUP` departure generated for an ACTIVE vendor fulfillment center at each cutoff of its profile, toward the destination of
   its default outbound lane (A7-A9).
 - **Horizon roll** — policy that keeps 14 operating days of departures generated (A6); also reacts to node and lane events.
@@ -54,7 +55,7 @@ One per command and query; commands run in ONE `ports.UnitOfWork` (load, domain 
 - Departures (`departures.go`): `ListDepartures`, `GetDeparture`, `CancelDeparture`, `ChangeDepartureCapacity`; `generate.go`: `GenerateDepartures`
   (the horizon roll) and the pickup planning.
 - Loads (`loads.go`): `OpenLoad`, `AddPackage`, `CloseLoad`, `DispatchLoad`, `ReceiveLoad`.
-- Booking (`booking.go`): booking, rebooking and cancelling on a working set (`BookingMoved`, `BookingFailed`).
+- Booking (`booking.go`): booking, rebooking, retrying FAILED rows (`retryFailed`) and cancelling on a working set (`BookingMoved`, `BookingFailed`).
 - Consumed events (`consumers.go`): `HandleNodeRegistered`, `HandleProfileDeclared`, `HandleNodeActivated`, `HandleNodeSuspended`,
   `HandleNodeRetired`, `HandleLaneOpened`, `HandleLaneClosed`, `HandleReleased`, `HandleReassigned`, `HandleLocked`, `HandleCancelled`,
   `HandleLabelIssued`, `HandleLabelVoided`; each claims the CloudEvents id in the inbox in the same unit of work.

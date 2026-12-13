@@ -119,6 +119,58 @@ func (b *bookingSet) rebookOrFail(vol *volume.ExpectedVolume, from departure.ID,
 	return err
 }
 
+// maxRetriesPerPass bounds the FAILED rows one trigger of policy
+// RetryFailedBooking looks at; the rest wait for the next trigger (ADR 0017).
+const maxRetriesPerPass = 100
+
+// retryFailed is policy RetryFailedBooking (ADR 0017) for one origin node, run
+// by a trigger inside its own unit of work: it re-seats the FAILED rows of the
+// node, oldest failure first, each on the next pickup after the departure it
+// failed on (BookingMoved from the failed departure). It stops at the first
+// row that finds no room and never calls Fail again, so BookingFailed is not
+// repeated on every pass; the row stays FAILED for the next trigger.
+func (b *bookingSet) retryFailed(nodeID string) error {
+	vols, err := b.s.Volumes.ListFailedByNode(b.ctx, nodeID, maxRetriesPerPass)
+	if err != nil {
+		return err
+	}
+	for _, vol := range vols {
+		seated, err := b.reseat(vol, nodeID)
+		if err != nil || !seated {
+			return err
+		}
+	}
+	return nil
+}
+
+// reseat moves the booking of one FAILED row to the next pickup of the origin
+// and reports whether it found a seat.
+func (b *bookingSet) reseat(vol *volume.ExpectedVolume, origin string) (bool, error) {
+	failedOn := vol.FailedOn()
+	var after time.Time
+	if fd, err := b.dep(failedOn); err == nil {
+		after = fd.CutoffAt()
+	} else if !isNotFound(err) {
+		return false, err
+	}
+	next, err := b.next(origin, after)
+	if err != nil || next == nil {
+		return false, err
+	}
+	if err := b.bookOn(next); err != nil {
+		if errors.Is(err, departure.ErrDepartureFull) || errors.Is(err, departure.ErrDepartureClosed) {
+			return false, nil
+		}
+		return false, err
+	}
+	evs, err := vol.Rebook(failedOn, next.ID(), b.now)
+	if err != nil {
+		return false, err
+	}
+	b.events = append(b.events, evs...)
+	return true, b.s.Volumes.Save(b.ctx, vol)
+}
+
 // cancel cancels the departures, then rebooks every assignment booked on them
 // (ADR 0002 A15). strict makes a departure that is not SCHEDULED an error;
 // otherwise it is skipped.
