@@ -178,6 +178,13 @@ func (r cLanes) ListByDestination(ctx context.Context, id string) ([]network.Lan
 	return r.in.ListByDestination(ctx, id)
 }
 
+func (r cLanes) ListClosed(ctx context.Context) ([]network.LaneView, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.ListClosed(ctx)
+}
+
 func (r cLanes) Save(ctx context.Context, l network.LaneView) error {
 	if err := r.c.hit(); err != nil {
 		return err

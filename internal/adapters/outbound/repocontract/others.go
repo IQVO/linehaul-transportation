@@ -158,6 +158,11 @@ func laneViews(t *testing.T, f Fixture) {
 	if ids(byOrigin) != "l-1 l-2" || ids(byDest) != "l-2 l-3" || len(none) != 0 || none == nil {
 		t.Fatalf("lists: %q %q %v", ids(byOrigin), ids(byDest), none)
 	}
+	closedLanes, err := f.Lanes.ListClosed(ctx)
+	noErr(t, err)
+	if len(closedLanes) != 1 || closedLanes[0] != got {
+		t.Fatalf("closed lanes: %q", ids(closedLanes))
+	}
 	closed := got
 	closed.Open = true
 	noErr(t, f.Lanes.Save(ctx, closed))

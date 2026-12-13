@@ -97,6 +97,18 @@ func (r *LaneViewRepository) ListByDestination(ctx context.Context, destination 
 	return out, nil
 }
 
+// ListClosed returns every CLOSED lane, by lane id.
+func (r *LaneViewRepository) ListClosed(ctx context.Context) ([]network.LaneView, error) {
+	defer r.s.enter(ctx)()
+	out := []network.LaneView{}
+	for _, k := range sortedKeys(r.s.data.lanes) {
+		if l := r.s.data.lanes[k]; !l.Open {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
 // Save inserts or replaces the view.
 func (r *LaneViewRepository) Save(ctx context.Context, l network.LaneView) error {
 	defer r.s.enter(ctx)()

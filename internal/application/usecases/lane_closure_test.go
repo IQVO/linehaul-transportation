@@ -214,3 +214,19 @@ func TestClosedLaneCancelsADeparturePastItsCutoffThatHasNotLeft(t *testing.T) {
 		t.Fatalf("a departure past its cutoff but not yet left is %s, want CANCELLED", got)
 	}
 }
+
+func TestHorizonRollCancelsWhatAClosedLaneLeftPastTheCap(t *testing.T) {
+	e := newEnv(t)
+	e.lane("lane-1", "n-fc", "n-sc", network.ModeGround, true)
+	for i := 0; i < 502; i++ {
+		e.departureOnLane(fmt.Sprintf("dep-%03d", i), "lane-1", departure.KindLinehaul, time.Duration(i+1)*time.Minute, 5)
+	}
+	e.must(e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-1"}))
+	if got := len(e.listAll(repository.DepartureFilter{State: departure.StateScheduled})); got != 2 {
+		t.Fatalf("after the close %d left, want the 2 past the cap", got)
+	}
+	e.generate()
+	if got := len(e.listAll(repository.DepartureFilter{State: departure.StateScheduled})); got != 0 {
+		t.Fatalf("after one HorizonRoll %d departures of the closed lane are still SCHEDULED", got)
+	}
+}

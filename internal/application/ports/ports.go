@@ -88,6 +88,8 @@ type LaneViewRepository interface {
 	// ListByDestination returns every lane (open and closed) that ends at the
 	// node, ordered by lane id.
 	ListByDestination(ctx context.Context, destinationNodeID string) ([]network.LaneView, error)
+	// ListClosed returns every CLOSED lane, ordered by lane id.
+	ListClosed(ctx context.Context) ([]network.LaneView, error)
 	// Save inserts or replaces the view.
 	Save(ctx context.Context, l network.LaneView) error
 }

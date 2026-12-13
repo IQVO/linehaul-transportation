@@ -126,6 +126,19 @@ func (r *LaneViewRepo) list(ctx context.Context, column, nodeID string) ([]netwo
 	if err != nil {
 		return nil, fmt.Errorf("list lanes of node %s: %w", nodeID, err)
 	}
+	return scanLanes(rows)
+}
+
+// ListClosed implements ports.LaneViewRepository.
+func (r *LaneViewRepo) ListClosed(ctx context.Context) ([]network.LaneView, error) {
+	rows, err := queryFor(ctx, r.pool).Query(ctx, `SELECT `+laneColumns+` FROM lane_views WHERE NOT open ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("list closed lanes: %w", err)
+	}
+	return scanLanes(rows)
+}
+
+func scanLanes(rows pgx.Rows) ([]network.LaneView, error) {
 	defer rows.Close()
 	out := []network.LaneView{}
 	for rows.Next() {

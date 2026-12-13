@@ -29,7 +29,8 @@ type GenerateReport struct {
 }
 
 // GenerateDepartures is policy HorizonRoll: it keeps the 14-day horizon of
-// every ACTIVE lane schedule and of every pickup-eligible vendor node. A rerun
+// every ACTIVE lane schedule and of every pickup-eligible vendor node, and
+// cancels what a CLOSED lane still has planned (ADR 0018). A rerun
 // schedules nothing new (ADR 0002 A1, A6). One failing schedule or node is
 // counted and logged; the rest still run. It returns the context error if ctx ends.
 func (s *Service) GenerateDepartures(ctx context.Context) (GenerateReport, error) {
@@ -42,6 +43,9 @@ func (s *Service) GenerateDepartures(ctx context.Context) (GenerateReport, error
 		n, err := s.generateLane(ctx, sc.LaneID())
 		rep.add(n, err)
 		s.logFailure(ctx, "lane schedule", sc.LaneID(), err)
+	}
+	if err := s.sweepClosedLanes(ctx, &rep); err != nil {
+		return rep, err
 	}
 	nodes, err := s.Nodes.ListPickupEligible(ctx)
 	if err != nil {

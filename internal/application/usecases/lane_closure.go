@@ -64,3 +64,19 @@ func (s *Service) cancelDeparturesOfLane(ctx context.Context, b *bookingSet, lan
 	}
 	return b.cancelOnly(ids, ReasonLaneClosed, false)
 }
+
+// sweepClosedLanes runs policy CancelOnLaneClosed for every CLOSED lane, each
+// in its own unit of work, so the departures a capped pass left are cancelled
+// on the next HorizonRoll (ADR 0018). A failing lane is counted and logged.
+func (s *Service) sweepClosedLanes(ctx context.Context, rep *GenerateReport) error {
+	lanes, err := s.Lanes.ListClosed(ctx)
+	if err != nil {
+		return err
+	}
+	for _, lane := range lanes {
+		err := s.write(ctx, func(ctx context.Context) ([]shared.Event, error) { return s.closeLane(ctx, lane) })
+		rep.add(0, err)
+		s.logFailure(ctx, "closed lane", lane.ID, err)
+	}
+	return nil
+}
