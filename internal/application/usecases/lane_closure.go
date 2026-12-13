@@ -14,18 +14,20 @@ import (
 const maxLaneCancelsPerPass = 500
 
 // closeLane is policy CancelOnLaneClosed (ADR 0018) for one CLOSED lane,
-// inside the caller's unit of work, in three steps:
+// inside the caller's unit of work, in four steps:
 //  1. cancel every SCHEDULED departure of the lane that has not left yet
 //     (reason LANE_CLOSED), keeping their bookings for step 3;
 //  2. re-plan the pickups of the lane's origin (policy PickupFromCutoffs), so
 //     a node with another open outbound lane gets its pickups on it now;
 //  3. rebook the displaced bookings, each on the next pickup of the origin
 //     from the cancelled departure's cutoff inclusive (BookingMoved), or
-//     BookingFailed when nothing has room.
+//     BookingFailed when nothing has room;
+//  4. run policy RetryFailedBooking for the origin (ADR 0017), so older
+//     FAILED rows take what room is left after the displaced bookings.
 //
 // Cancelling first keeps the re-plan from cancelling the closed lane's
-// pickups as PROFILE_REVISED; rebooking last lets a booking take the
-// same-cutoff pickup on the new lane with one BookingMoved. A lane with
+// pickups as PROFILE_REVISED; rebooking before the retry lets the bookings
+// that just lost their seat keep the same cutoff on the new lane. A lane with
 // nothing left to cancel is a no-op.
 func (s *Service) closeLane(ctx context.Context, lane network.LaneView) ([]shared.Event, error) {
 	b := s.newBookingSet(ctx)
@@ -33,16 +35,16 @@ func (s *Service) closeLane(ctx context.Context, lane network.LaneView) ([]share
 	if err != nil || len(cancelled) == 0 {
 		return nil, err
 	}
-	evs := b.events
-	b.events = nil
-	planned, err := s.ensurePickups(ctx, lane.Origin)
-	if err != nil {
+	if _, err := s.planPickups(ctx, b, lane.Origin); err != nil {
 		return nil, err
 	}
 	if err := b.rebookOff(cancelled); err != nil {
 		return nil, err
 	}
-	return append(append(evs, planned...), b.events...), nil
+	if err := b.retryFailed(lane.Origin); err != nil {
+		return nil, err
+	}
+	return b.events, nil
 }
 
 // cancelDeparturesOfLane cancels, without rebooking, at most

@@ -14,15 +14,17 @@ hand through `POST /departures/{id}/cancellations`.
 ## Decision
 
 - **Policy `CancelOnLaneClosed`.** `HandleLaneClosed` marks the lane CLOSED and, in the same unit of work (and the same inbox claim),
-  runs three steps:
+  runs four steps:
   1. cancel every departure of the lane that is SCHEDULED and whose `departsAt` is after now, each raising `DepartureCancelled` with
      reason **`LANE_CLOSED`**; the bookings stay on them for step 3;
-  2. re-plan the pickups of the lane's origin (policy `PickupFromCutoffs`, `ensurePickups`): when the node has another open outbound
+  2. re-plan the pickups of the lane's origin (policy `PickupFromCutoffs` without its retry tail): when the node has another open outbound
      lane, its pickups are scheduled on it now (`DepartureScheduled`; pickup ids carry the lane id, so they do not collide with the
      cancelled ones);
   3. rebook every displaced booking on the next pickup of the same origin from the cancelled departure's cutoff **inclusive** (and after
      now), so it takes the same-cutoff replacement pickup of step 2: one `BookingMoved` (plus `DepartureCapacityChanged`), or one
-     `BookingFailed` (reason `DEPARTURE_CANCELLED`) when nothing has room. Never both for one close.
+     `BookingFailed` (reason `DEPARTURE_CANCELLED`) when nothing has room. Never both for one close;
+  4. run policy RetryFailedBooking (ADR 0017) for the origin, so older FAILED rows take only the room left after step 3. The
+     bookings that just lost their seat go first: they were seated, an older failure was not.
 
   Cancelling first keeps step 2 from cancelling the closed lane's unbooked pickups as `PROFILE_REVISED`; all the lane's departures are
   cancelled before any booking moves, so a booking never lands on another departure of the closed lane. A lane with nothing left to

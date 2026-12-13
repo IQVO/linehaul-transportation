@@ -1,9 +1,11 @@
 package usecases_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/claudioed/linehaul-transportation/internal/application/repository"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
@@ -122,5 +124,49 @@ func TestPastCutoffCancelSkipsTheClosedSameCutoffPickup(t *testing.T) {
 	e.bookedOn("asg-1", "p-next")
 	if got := e.departure("p-same").Booked(); got != 0 {
 		t.Fatalf("p-same took %d bookings after its cutoff", got)
+	}
+}
+
+// oneSeatVendorFC saves an ACTIVE vendor fulfillment center whose pickups
+// hold one package each.
+func (e *env) oneSeatVendorFC(id string) {
+	e.t.Helper()
+	p := standardProfile()
+	p.Cutoffs = []network.Cutoff{{LocalTime: "18:00", MaxOrders: 1}}
+	e.must(e.store.Nodes().Save(e.ctx, network.NodeView{ID: id, Type: network.FulfillmentCenter, Operator: network.OperatorVendor,
+		Timezone: zone, Status: network.StatusActive, Generation: 1, Profile: &p}))
+}
+
+func TestClosedLaneSeatsItsDisplacedBookingsBeforeOlderFailures(t *testing.T) {
+	e := newEnv(t)
+	e.node("n-sc", network.SortationCenter, network.OperatorNetwork, network.StatusActive)
+	e.node("n-ds", network.DeliveryStation, network.OperatorNetwork, network.StatusActive)
+	e.oneSeatVendorFC("n-fc")
+	e.lane("lane-fc", "n-fc", "n-sc", network.ModeGround, true)
+	e.lane("lane-ds", "n-fc", "n-ds", network.ModeGround, true)
+	e.generate()
+	pickups := e.listAll(repository.DepartureFilter{State: departure.StateScheduled})
+	if len(pickups) != 10 || pickups[0].Capacity() != 1 {
+		t.Fatalf("setup: %d pickups, capacity %d", len(pickups), pickups[0].Capacity())
+	}
+	for i, p := range pickups {
+		e.lock(fmt.Sprintf("asg-%d", i), "n-fc", string(p.ID()))
+	}
+	e.lock("asg-old", "n-fc", string(pickups[0].ID())) // every pickup is full
+	if v := e.volume("asg-old"); v.State() != volume.StateFailed {
+		t.Fatalf("setup: asg-old is %s, want FAILED", v.State())
+	}
+	e.must(e.svc.HandleLaneClosed(e.ctx, nextID(), usecases.LaneInput{LaneID: "lane-fc"}))
+	for i, p := range pickups {
+		v := e.volume(fmt.Sprintf("asg-%d", i))
+		if v.State() != volume.StateBooked {
+			t.Fatalf("displaced asg-%d is %s, want BOOKED", i, v.State())
+		}
+		if on := e.departure(string(v.BookedOn())); on.LaneID() != "lane-ds" || !on.CutoffAt().Equal(p.CutoffAt()) {
+			t.Fatalf("displaced asg-%d sits on %s (lane %s, cutoff %s), want lane-ds at %s", i, on.ID(), on.LaneID(), on.CutoffAt(), p.CutoffAt())
+		}
+	}
+	if v := e.volume("asg-old"); v.State() != volume.StateFailed {
+		t.Fatalf("the older failure took a seat (%s) before the displaced bookings", v.BookedOn())
 	}
 }
