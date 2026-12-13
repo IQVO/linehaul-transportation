@@ -30,7 +30,8 @@ hand through `POST /departures/{id}/cancellations`.
 - **Idempotency.** A redelivered `LaneClosed` is dropped by the inbox. A second `LaneClosed` (new id) for a lane already CLOSED still runs
   the pass; it finds nothing SCHEDULED ahead and raises nothing, and it would cancel leftovers planned before this decision.
 - **New port method** `DepartureRepository.ListScheduledByLane(laneId, departsAfter, limit)`, ordered by `departsAt` then id (Postgres,
-  memory, repository contract). No migration: lane closures are rare and the query reads at most 501 rows.
+  memory, repository contract). Migration `0004_departures_lane_index` adds the index
+  `idx_departures_lane_state_departs (lane_id, state, departs_at)` that serves exactly this scan.
 - **No new event, no schema change.** `DepartureCancelled.reason` is a free string in `apis/asyncapi.yaml`; its consumers
   (order-sourcing, delivery-promise) decode only `departureId`. `BookingMoved` and `BookingFailed` are unchanged.
 
