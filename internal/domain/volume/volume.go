@@ -88,6 +88,13 @@ type ExpectedVolume struct {
 	bookedOn     departure.ID
 	state        State
 	trackings    []string
+	// failedOn, failedReason and failedAt record the last BookingFailed while
+	// the state is FAILED, so a later free seat can re-seat the row (ADR 0017).
+	// failedOn is the departure the booking could not stay on; failedAt orders
+	// the retries (FIFO). They are empty in every other state.
+	failedOn     departure.ID
+	failedReason Reason
+	failedAt     time.Time
 	// version is the stored version; dirty says the row changed since, so the
 	// next Save writes version+1 however many commands ran in the unit of work
 	// (a new row is version 0, so its first Save is a create at version 1).
@@ -107,6 +114,11 @@ type Snapshot struct {
 	State           State
 	TrackingNumbers []string
 	Version         int64
+	// FailedOn, FailedReason and FailedAt are set only in state FAILED. A row
+	// that failed before ADR 0017 has no FailedAt (zero) and sorts first.
+	FailedOn     departure.ID
+	FailedReason Reason
+	FailedAt     time.Time
 }
 
 // Unknown returns the empty row of an assignment nothing is known about yet.
@@ -163,8 +175,13 @@ func (v *ExpectedVolume) Cancel() bool {
 		return false
 	}
 	v.state = StateCancelled
+	v.clearFailure()
 	v.touch()
 	return true
+}
+
+func (v *ExpectedVolume) clearFailure() {
+	v.failedOn, v.failedReason, v.failedAt = "", "", time.Time{}
 }
 
 // Lock applies the facts of FulfillmentLocked and reports whether the lock
@@ -191,12 +208,15 @@ func (v *ExpectedVolume) Book(on departure.ID) error {
 		return shared.Invalid("departureId %q is not a valid id", on)
 	}
 	v.state, v.bookedOn = StateBooked, on
+	v.clearFailure()
 	v.touch()
 	return nil
 }
 
 // Rebook moves the booking from one departure to another and raises
 // BookingMoved. On a BOOKED assignment from must be the departure it sits on.
+// A FAILED assignment is re-seated the same way (policy RetryFailedBooking,
+// ADR 0017): from is the departure it failed on and the failure is forgotten.
 func (v *ExpectedVolume) Rebook(from, to departure.ID, now time.Time) ([]shared.Event, error) {
 	if v.state == StateCancelled || (v.state == StateBooked && v.bookedOn != from) {
 		return nil, fmt.Errorf("%w: Rebook of assignment %s in state %s from %s", shared.ErrIllegalTransition, v.assignmentID, v.state, from)
@@ -205,6 +225,7 @@ func (v *ExpectedVolume) Rebook(from, to departure.ID, now time.Time) ([]shared.
 		return nil, shared.Invalid("departure ids %q and %q must be valid", from, to)
 	}
 	v.state, v.bookedOn = StateBooked, to
+	v.clearFailure()
 	v.touch()
 	return []shared.Event{BookingMoved{Header: v.header(now), AssignmentID: v.assignmentID, FromDepartureID: from, ToDepartureID: to}}, nil
 }
@@ -218,6 +239,7 @@ func (v *ExpectedVolume) Fail(on departure.ID, reason Reason, now time.Time) ([]
 		return nil, shared.Invalid("reason %q or departure %q is invalid", reason, on)
 	}
 	v.state, v.bookedOn = StateFailed, ""
+	v.failedOn, v.failedReason, v.failedAt = on, reason, now.UTC()
 	v.touch()
 	return []shared.Event{BookingFailed{Header: v.header(now), AssignmentID: v.assignmentID, DepartureID: on, Reason: reason}}, nil
 }
@@ -261,6 +283,23 @@ func (v *ExpectedVolume) NodeID() string { return v.facts.NodeID }
 // PlannedDepartureID returns the pickup departure order-sourcing named.
 func (v *ExpectedVolume) PlannedDepartureID() departure.ID { return v.facts.DepartureID }
 
+// FailedOn returns the departure the last booking failed on ("" unless FAILED).
+// A row that failed before ADR 0017 has none stored; the planned departure
+// stands in for it.
+func (v *ExpectedVolume) FailedOn() departure.ID {
+	if v.state == StateFailed && v.failedOn == "" {
+		return v.facts.DepartureID
+	}
+	return v.failedOn
+}
+
+// FailedReason returns the reason of the last BookingFailed ("" unless FAILED).
+func (v *ExpectedVolume) FailedReason() Reason { return v.failedReason }
+
+// FailedAt returns when the booking last failed (zero unless FAILED, or for a
+// row that failed before ADR 0017).
+func (v *ExpectedVolume) FailedAt() time.Time { return v.failedAt }
+
 // BookedOn returns the departure holding the booking ("" when none).
 func (v *ExpectedVolume) BookedOn() departure.ID { return v.bookedOn }
 
@@ -282,6 +321,7 @@ func (v *ExpectedVolume) Snapshot() Snapshot {
 		AssignmentID: v.assignmentID, OrderID: v.facts.OrderID, GroupNo: v.facts.GroupNo, NodeID: v.facts.NodeID,
 		DepartureID: v.facts.DepartureID, ReleaseNo: v.releaseNo, BookedOn: v.bookedOn, State: v.state,
 		TrackingNumbers: slices.Clone(v.trackings), Version: v.Version(),
+		FailedOn: v.failedOn, FailedReason: v.failedReason, FailedAt: v.failedAt,
 	}
 }
 
@@ -299,6 +339,9 @@ func Restore(s Snapshot) (*ExpectedVolume, error) {
 	if s.ReleaseNo < 0 || s.ReleaseNo > shared.MaxInt32 || len(s.TrackingNumbers) > MaxTrackingNumbers {
 		return nil, shared.Corrupt("expected volume %s: releaseNo %d or %d tracking numbers", s.AssignmentID, s.ReleaseNo, len(s.TrackingNumbers))
 	}
+	if err := restoreFailure(s); err != nil {
+		return nil, err
+	}
 	for _, tn := range s.TrackingNumbers {
 		if !shared.ValidTextN(tn, 64) {
 			return nil, shared.Corrupt("expected volume %s: tracking number %q", s.AssignmentID, tn)
@@ -308,5 +351,21 @@ func Restore(s Snapshot) (*ExpectedVolume, error) {
 		assignmentID: s.AssignmentID,
 		facts:        Facts{OrderID: s.OrderID, GroupNo: s.GroupNo, NodeID: s.NodeID, DepartureID: s.DepartureID},
 		releaseNo:    s.ReleaseNo, bookedOn: s.BookedOn, state: s.State, trackings: append([]string{}, s.TrackingNumbers...), version: s.Version,
+		failedOn: s.FailedOn, failedReason: s.FailedReason, failedAt: s.FailedAt,
 	}, nil
+}
+
+// restoreFailure checks the failure record: only a FAILED row may carry one,
+// and a stored departure or reason must be valid.
+func restoreFailure(s Snapshot) error {
+	if s.State != StateFailed {
+		if s.FailedOn != "" || s.FailedReason != "" || !s.FailedAt.IsZero() {
+			return shared.Corrupt("expected volume %s: failure record in state %s", s.AssignmentID, s.State)
+		}
+		return nil
+	}
+	if (s.FailedOn != "" && !shared.ValidID(string(s.FailedOn))) || (s.FailedReason != "" && !s.FailedReason.Valid()) {
+		return shared.Corrupt("expected volume %s: failedOn %q or failedReason %q", s.AssignmentID, s.FailedOn, s.FailedReason)
+	}
+	return nil
 }

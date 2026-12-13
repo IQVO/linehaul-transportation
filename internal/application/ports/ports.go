@@ -97,6 +97,10 @@ type VolumeRepository interface {
 	// ListBookedOn returns the BOOKED rows whose booking sits on the departure,
 	// ordered by assignment id.
 	ListBookedOn(ctx context.Context, id departure.ID) ([]*volume.ExpectedVolume, error)
+	// ListFailedByNode returns up to limit FAILED rows of the node, oldest
+	// failure first (rows with no failure time first, then failedAt, then
+	// assignment id): the FIFO of policy RetryFailedBooking (ADR 0017).
+	ListFailedByNode(ctx context.Context, nodeID string, limit int) ([]*volume.ExpectedVolume, error)
 	// Save persists the row under the concurrency rule of the package comment.
 	Save(ctx context.Context, v *volume.ExpectedVolume) error
 }

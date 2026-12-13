@@ -271,6 +271,7 @@ func (s *service) departure(id string) map[string]any { return s.getJSON("/depar
 type world struct {
 	pickup1, pickup2, pickup3, linehaul string
 	pickupLoad, lineLoad                string
+	retryFrom, retryTo                  string
 }
 
 func TestRealWiring(t *testing.T) {
@@ -289,6 +290,7 @@ func TestRealWiring(t *testing.T) {
 	t.Run("a pickup load is dispatched and received", func(t *testing.T) { pickupLoadFlow(t, s, &w) })
 	t.Run("a lane schedule produces line-haul departures that take a load", func(t *testing.T) { lineHaulFlow(t, s, &w) })
 	t.Run("idempotent REST replay and idempotent consumers", func(t *testing.T) { assertIdempotency(t, s, w) })
+	t.Run("a failed booking is re-seated when room appears", func(t *testing.T) { retryFailedFlow(t, s, &w) })
 	t.Run("exact CloudEvents on the output topics", func(t *testing.T) { assertTopics(t, s, w) })
 	t.Run("Kafka down", func(t *testing.T) { assertKafkaDown(t, s) })
 }
@@ -373,6 +375,35 @@ func bookingFlow(t *testing.T, s *service, w *world) {
 	s.eventually(60*time.Second, "the late lock rebooked", func() bool {
 		return s.departure(w.pickup2)["bookedPackages"] == float64(3)
 	})
+}
+
+// retryFailedFlow is policy RetryFailedBooking (ADR 0017) end to end: every
+// open pickup is filled to its booked count, so a lock on the first of them
+// FAILS; room on the last pickup then re-seats it with a BookingMoved.
+func retryFailedFlow(t *testing.T, s *service, w *world) {
+	t.Helper()
+	var open []departureView
+	for _, d := range s.departures("fc-1") {
+		if d.Kind == "PICKUP" && d.State == "SCHEDULED" {
+			open = append(open, d)
+		}
+	}
+	if len(open) < 2 {
+		t.Fatalf("want two open pickups, got %d", len(open))
+	}
+	for _, d := range open {
+		s.write(http.MethodPut, "/departures/"+d.ID+"/capacity", fmt.Sprintf(`{"capacityPackages":%d}`, d.Booked), http.StatusOK)
+	}
+	w.retryFrom, w.retryTo = open[0].ID, open[len(open)-1].ID
+	s.send(orderSourcingTopic, "order-sourcing", typeAssign+"FulfillmentLocked", lockedData("as-9", w.retryFrom))
+	s.eventually(60*time.Second, "the lock without a seat failed", func() bool {
+		return s.count(`SELECT count(*) FROM expected_volumes WHERE assignment_id = 'as-9' AND state = 'FAILED' AND failed_on = '`+w.retryFrom+`'`) == 1
+	})
+	last := open[len(open)-1]
+	s.write(http.MethodPut, "/departures/"+w.retryTo+"/capacity", fmt.Sprintf(`{"capacityPackages":%d}`, last.Booked+1), http.StatusOK)
+	if got := s.count(`SELECT count(*) FROM expected_volumes WHERE assignment_id = 'as-9' AND state = 'BOOKED' AND booked_on = '` + w.retryTo + `' AND failed_at IS NULL`); got != 1 {
+		t.Fatalf("as-9 not re-seated on %s", w.retryTo)
+	}
 }
 
 func pickupLoadFlow(t *testing.T, s *service, w *world) {
@@ -650,6 +681,27 @@ func assertPayloads(t *testing.T, byTopic map[string][]outboxRow, w world) {
 	p.lineHaulArrived(w)
 	p.bookingMoved(w)
 	p.departureCancelled(w)
+	p.retried(w)
+}
+
+// retried: one BookingFailed, then exactly one BookingMoved from the failed
+// departure to the one with room.
+func (p payloads) retried(w world) {
+	is := func(d map[string]any) bool { return str(d, "assignmentId") == "as-9" }
+	count := func(typ string) (n int) {
+		for _, r := range p.byTopic[eventsTopic] {
+			if r.typ == eventPrefix+typ && is(dataOf(p.t, r)) {
+				n++
+			}
+		}
+		return n
+	}
+	if count("departure.BookingFailed") != 1 || count("departure.BookingMoved") != 1 {
+		p.t.Errorf("as-9: BookingFailed = %d, BookingMoved = %d, want 1 and 1", count("departure.BookingFailed"), count("departure.BookingMoved"))
+	}
+	if d := p.find("departure.BookingMoved", is); d != nil && (str(d, "fromDepartureId") != w.retryFrom || str(d, "toDepartureId") != w.retryTo) {
+		p.t.Errorf("retried BookingMoved data = %v", d)
+	}
 }
 
 func (p payloads) pickupDeparted(w world) {

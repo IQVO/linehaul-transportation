@@ -182,7 +182,8 @@ func (s *Service) pickupPlan(ctx context.Context, nodeID string, now time.Time) 
 // ensurePickups is policy PickupFromCutoffs for one node, inside the caller's
 // unit of work: it schedules the missing pickups of the horizon and cancels the
 // future unbooked ones that the declared cutoffs no longer produce (ADR 0002
-// A7 to A11). Anything missing (node, profile, lane) makes it a no-op.
+// A7 to A11), then runs policy RetryFailedBooking for the node (ADR 0017).
+// Anything missing (node, profile, lane) makes it a no-op.
 func (s *Service) ensurePickups(ctx context.Context, nodeID string) ([]shared.Event, error) {
 	now := s.Clock.Now()
 	specs, planned, err := s.pickupPlan(ctx, nodeID, now)
@@ -194,11 +195,17 @@ func (s *Service) ensurePickups(ctx context.Context, nodeID string) ([]shared.Ev
 		return nil, err
 	}
 	stale, err := s.stalePickups(ctx, nodeID, specs, now)
-	if err != nil || len(stale) == 0 {
-		return evs, err
+	if err != nil {
+		return nil, err
 	}
 	b := s.newBookingSet(ctx)
-	if err := b.cancel(stale, ReasonProfileRevised, false); err != nil {
+	if len(stale) > 0 {
+		if err := b.cancel(stale, ReasonProfileRevised, false); err != nil {
+			return nil, err
+		}
+	}
+	// New pickups may seat the assignments that failed for want of one (ADR 0017).
+	if err := b.retryFailed(nodeID); err != nil {
 		return nil, err
 	}
 	return append(evs, b.events...), nil

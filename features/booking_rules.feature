@@ -225,3 +225,44 @@ Feature: Booking, capacity and cancellation rules of a pickup departure
     When the departure "P1" is cancelled because " weather"
     Then the command is refused with "validation-failed"
     And the departure "P1" is SCHEDULED
+
+  # --- a failed booking is re-seated when room appears (ADR 0017) ------------
+
+  Scenario: A failed booking is re-seated when a later pickup gains room
+    Given the capacity of every pickup departure of "fc-1" is changed to 0
+    And the assignment "as-1" is locked on "P1"
+    And the assignment "as-1" is in state "FAILED"
+    When the capacity of "P2" is changed to 1
+    Then the last command published BookingMoved of "as-1" from "P1" to "P2"
+    And the last command published 0 "BookingFailed" events
+    And the assignment "as-1" is booked on "P2"
+    And the departure "P2" holds 1 booked package
+
+  Scenario: A capacity raise that leaves the failed booking no later room changes nothing for it
+    Given the capacity of every pickup departure of "fc-1" is changed to 0
+    And the assignment "as-1" is locked on "P2"
+    When the capacity of "P1" is changed to 1
+    Then the last command published 0 "BookingMoved" events
+    And the last command published 0 "BookingFailed" events
+    And the assignment "as-1" is in state "FAILED"
+
+  Scenario: Failed bookings are re-seated oldest failure first and the rest wait
+    Given the capacity of every pickup departure of "fc-1" is changed to 0
+    And the assignment "as-1" is locked on "P1"
+    And the assignment "as-2" is locked on "P1"
+    And the assignment "as-3" is locked on "P1"
+    When the capacity of "P3" is changed to 2
+    Then the last command published BookingMoved of "as-1" from "P1" to "P3"
+    And the last command published BookingMoved of "as-2" from "P1" to "P3"
+    And the last command published 2 "BookingMoved" events
+    And the last command published 0 "BookingFailed" events
+    And the assignment "as-3" is in state "FAILED"
+    And the departure "P3" holds 2 booked packages
+
+  Scenario: A re-seated booking is not moved again by the next capacity change
+    Given the capacity of every pickup departure of "fc-1" is changed to 0
+    And the assignment "as-1" is locked on "P1"
+    And the capacity of "P2" is changed to 1
+    When the capacity of "P3" is changed to 1
+    Then the last command published 0 "BookingMoved" events
+    And the assignment "as-1" is booked on "P2"
