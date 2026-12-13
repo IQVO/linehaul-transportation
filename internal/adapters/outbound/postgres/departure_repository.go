@@ -120,6 +120,26 @@ func (r *DepartureRepo) List(ctx context.Context, f repository.DepartureFilter) 
 	return out, rows.Err()
 }
 
+// ListScheduledByLane implements ports.DepartureRepository.
+func (r *DepartureRepo) ListScheduledByLane(ctx context.Context, laneID string, departsAfter time.Time, limit int) ([]*departure.Departure, error) {
+	rows, err := queryFor(ctx, r.pool).Query(ctx, `SELECT `+departureColumns+` FROM departures
+		WHERE lane_id = $1 AND state = $2 AND departs_at > $3 ORDER BY departs_at, id LIMIT $4`,
+		laneID, string(departure.StateScheduled), departsAfter.UTC(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("list departures of lane: %w", err)
+	}
+	defer rows.Close()
+	out := []*departure.Departure{}
+	for rows.Next() {
+		d, err := scanDeparture(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read departure: %w", err)
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
 // Save implements ports.DepartureRepository.
 func (r *DepartureRepo) Save(ctx context.Context, d *departure.Departure) error {
 	s := d.Snapshot()

@@ -32,6 +32,10 @@ type DepartureRepository interface {
 	// List returns the departures matching filter in the order of the filter's
 	// comment; no match is an empty list, never an error.
 	List(ctx context.Context, filter repository.DepartureFilter) ([]*departure.Departure, error)
+	// ListScheduledByLane returns at most limit SCHEDULED departures of the
+	// lane whose departsAt is strictly after departsAfter, ordered by departsAt
+	// then departureId; no match is an empty list, never an error.
+	ListScheduledByLane(ctx context.Context, laneID string, departsAfter time.Time, limit int) ([]*departure.Departure, error)
 	// Save persists the departure under the concurrency rule of the package
 	// comment.
 	Save(ctx context.Context, d *departure.Departure) error

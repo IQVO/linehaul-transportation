@@ -53,6 +53,13 @@ func (r cDepartures) List(ctx context.Context, f repository.DepartureFilter) ([]
 	return r.in.List(ctx, f)
 }
 
+func (r cDepartures) ListScheduledByLane(ctx context.Context, lane string, after time.Time, limit int) ([]*departure.Departure, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.ListScheduledByLane(ctx, lane, after, limit)
+}
+
 func (r cDepartures) Save(ctx context.Context, d *departure.Departure) error {
 	if err := r.c.hit(); err != nil {
 		return err

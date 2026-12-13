@@ -17,6 +17,7 @@ const (
 	ReasonNodeSuspended  = "NODE_SUSPENDED"
 	ReasonNodeRetired    = "NODE_RETIRED"
 	ReasonProfileRevised = "PROFILE_REVISED"
+	ReasonLaneClosed     = "LANE_CLOSED"
 )
 
 // GenerateReport says what one run of GenerateDepartures did.

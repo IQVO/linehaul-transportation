@@ -204,17 +204,24 @@ func (s *Service) HandleLaneOpened(ctx context.Context, eventID string, in LaneO
 	})
 }
 
-// HandleLaneClosed applies LaneClosed: no new departure is scheduled on the lane (ADR 0002 A12).
+// HandleLaneClosed applies LaneClosed: no new departure is scheduled on the
+// lane and its future SCHEDULED departures are cancelled and their bookings
+// rebooked, in the same unit of work (ADR 0002 A12, ADR 0018).
 func (s *Service) HandleLaneClosed(ctx context.Context, eventID string, in LaneInput) error {
 	return s.consume(ctx, ConsumerNodeTopology, eventID, func(ctx context.Context) ([]shared.Event, error) {
 		lane, err := s.Lanes.Get(ctx, in.LaneID)
 		if isNotFound(err) {
 			return nil, nil
 		}
-		if err != nil || !lane.ApplyClosed() {
+		if err != nil {
 			return nil, err
 		}
-		return nil, s.Lanes.Save(ctx, lane)
+		if lane.ApplyClosed() {
+			if err := s.Lanes.Save(ctx, lane); err != nil {
+				return nil, err
+			}
+		}
+		return s.cancelDeparturesOfLane(ctx, lane.ID)
 	})
 }
 
