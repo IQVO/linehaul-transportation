@@ -204,6 +204,13 @@ func (r cVolumes) ListBookedOn(ctx context.Context, id departure.ID) ([]*volume.
 	return r.in.ListBookedOn(ctx, id)
 }
 
+func (r cVolumes) ListFailedByNode(ctx context.Context, nodeID string, limit int) ([]*volume.ExpectedVolume, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.ListFailedByNode(ctx, nodeID, limit)
+}
+
 func (r cVolumes) Save(ctx context.Context, v *volume.ExpectedVolume) error {
 	if err := r.c.hit(); err != nil {
 		return err

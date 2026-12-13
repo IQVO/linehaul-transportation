@@ -443,3 +443,48 @@ func TestStateValid(t *testing.T) {
 		t.Fatal("unknown state accepted")
 	}
 }
+
+func TestFailRemembersWhereWhyAndWhen(t *testing.T) {
+	v := inState(t, StateBooked)
+	if _, err := v.Fail("dep-2", ReasonDepartureFull, t0); err != nil {
+		t.Fatal(err)
+	}
+	if v.FailedOn() != "dep-2" || v.FailedReason() != ReasonDepartureFull || !v.FailedAt().Equal(t0) {
+		t.Fatalf("failure = %q %q %v", v.FailedOn(), v.FailedReason(), v.FailedAt())
+	}
+	if got := reload(t, v); got.FailedOn() != "dep-2" || !got.FailedAt().Equal(t0) {
+		t.Fatalf("restored failure = %+v", got.Snapshot())
+	}
+}
+
+func TestRebookFromFailedRaisesBookingMovedFromTheFailedDeparture(t *testing.T) {
+	v := inState(t, StateFailed)
+	evs, err := v.Rebook(v.FailedOn(), "dep-2", t0)
+	if err != nil || len(evs) != 1 {
+		t.Fatalf("rebook: %v %v", evs, err)
+	}
+	assertMoved(t, v, evs[0].(BookingMoved))
+	if v.State() != StateBooked || v.FailedOn() != "" || v.FailedReason() != "" || !v.FailedAt().IsZero() {
+		t.Fatalf("the failure is forgotten once seated: %+v", v.Snapshot())
+	}
+}
+
+func TestFailedBeforeTheRecordFallsBackToThePlannedDeparture(t *testing.T) {
+	s := inState(t, StateFailed).Snapshot()
+	s.DepartureID, s.FailedOn, s.FailedReason, s.FailedAt = "dep-1", "", "", time.Time{}
+	v, err := Restore(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.FailedOn() != "dep-1" {
+		t.Fatalf("failedOn = %q, want the planned departure", v.FailedOn())
+	}
+}
+
+func TestRestoreRefusesAFailureRecordOutsideFailed(t *testing.T) {
+	s := inState(t, StateBooked).Snapshot()
+	s.FailedOn = "dep-1"
+	if _, err := Restore(s); !errors.Is(err, shared.ErrInvalidSnapshot) {
+		t.Fatalf("err = %v", err)
+	}
+}
