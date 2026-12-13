@@ -130,8 +130,9 @@ cancelled ones.
 one. For an ACTIVE node the pickups are re-planned: missing ones are scheduled; future SCHEDULED pickups of the node that are no
 longer in the plan and have `booked = 0` are cancelled (`PROFILE_REVISED`); booked ones stay.
 
-**A12. LaneClosed.** It marks the LaneView row CLOSED and cancels nothing (the model names no reaction); `ErrLaneClosed` only
-guards new scheduling and a planner cancels departures by hand.
+**A12. LaneClosed.** It marks the LaneView row CLOSED; `ErrLaneClosed` guards new scheduling. Amended by
+[ADR 0018](./0018-a-closed-lane-cancels-its-departures.md): in the same unit of work the future SCHEDULED departures of the lane are
+cancelled with reason `LANE_CLOSED` and their bookings rebooked (A15).
 
 **A13. Booking at lock (BookOnLock, G15).** `FulfillmentLocked` books exactly one package per assignment on its pickup
 departure, once: `ExpectedVolume` records `bookedOn` and a repeated lock books nothing. Packages beyond the first of a group are
@@ -196,7 +197,7 @@ placeholders of the docs pack (`invalid-state-transition`, `concurrent-modificat
 `ErrConcurrentUpdate` (hot pickup rows); REST returns 409 `concurrent-update`.
 
 **A27. Cancel reasons.** REST reasons are free text of 1..200 characters; system reasons are `NODE_SUSPENDED`, `NODE_RETIRED`,
-`PROFILE_REVISED`.
+`PROFILE_REVISED`, `LANE_CLOSED` (ADR 0018).
 
 **A28. ReleaseCapacity has no event trigger of its own.** It is used by the rebooking of A15 only (G15 removed the release branch).
 

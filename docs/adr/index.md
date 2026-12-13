@@ -30,3 +30,4 @@ one. The *Status* column is copied from each ADR's own `## Status` section.
 | [0015](./0015-every-problem-type-has-a-replay-class.md) | every problem type has a replay class; a retryable refusal is not stored under its Idempotency-Key | Accepted (2026-11-20) |
 | [0016](./0016-agent-authority-levels.md) | agent authority levels on every MCP tool and A2A skill (AS-1) | Accepted (2026-12-06) |
 | [0017](./0017-retry-failed-booking.md) | a failed booking is retried when room appears (policy RetryFailedBooking); amends ADR 0002 A14 | Accepted (2026-12-13) |
+| [0018](./0018-a-closed-lane-cancels-its-departures.md) | a closed lane cancels its future scheduled departures (reason LANE_CLOSED) and rebooks them; amends ADR 0002 A12 | Accepted (2026-12-13) |
