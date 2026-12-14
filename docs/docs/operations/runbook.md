@@ -172,8 +172,8 @@ Table `outbox_events` (columns that matter: `published_at TIMESTAMPTZ`, `attempt
 - **Replay**: inspect the `.dlq` topic, fix the cause, then produce the message value back to the source topic. It is idempotent: `processed_events`
   claims on the CloudEvents id, in the same transaction as the effect.
 - WARN `skipping an event that can never be applied` and `skipping a message that is not a valid CloudEvent` are deterministic and already committed past.
-- A consumed topic whose producer has not written yet is an empty topic (topics are auto-created by the first writer): zero lag on it is a normal
-  early state. Per-consumer progress is observable only as the group's committed offsets plus these log lines.
+- A consumed topic whose producer has not written yet does not exist: the consumer waits for it before joining its group (INFO `consumed topics do not exist yet`,
+  ADR 0019) and picks it up on its own, without a restart. Zero lag on it is a normal early state. Per-consumer progress is observable only as the group's committed offsets plus these log lines.
 - A lock whose pickup departure is unknown, closed, cancelled or full is not a failure: the booking moves to the next pickup from the same origin
   (`BookingMoved`) or fails (`BookingFailed`); the node never changes after lock (ADR 0002 A14).
 
