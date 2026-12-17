@@ -39,8 +39,10 @@ type HandlerFunc func(ctx context.Context, e ce.Event) error
 // group and dispatches each message on the FULL CloudEvents `type` to its
 // handler. Types it has no handler for are ignored.
 type Consumer struct {
-	Name     string
-	Topic    string
+	Name  string
+	Topic string
+	// Reader, when set, is used as-is (unit tests inject one); nil means Run
+	// builds the real reader, after the topic wait (ADR 0019).
 	Reader   Reader
 	Handlers map[string]HandlerFunc
 	Logger   *slog.Logger
@@ -58,29 +60,44 @@ type Consumer struct {
 	DeadLetterInvalid bool
 
 	sleep sleepFunc // test hook; nil => real, ctx-cancellable sleep
+
+	lazy lazyReader // builds the real reader after the wait
+	wait topicWait  // ADR 0019: no group join before the topic exists
 }
 
 // newConsumer builds a Consumer reading topic from brokers under groupID
 // (from an environment variable at the composition root, never a literal).
-// Constructing the reader and the writer does not dial.
+// Nothing dials Kafka and no group joins here: the reader is built by Run once
+// the topic exists (ADR 0019).
 func newConsumer(name string, brokers []string, topic, groupID string, handlers map[string]HandlerFunc, logger *slog.Logger) *Consumer {
 	return &Consumer{
 		Name:     name,
 		Topic:    topic,
-		Reader:   kafkago.NewReader(readerConfig(brokers, topic, groupID)),
+		lazy:     lazyReader{brokers: brokers, topic: topic, groupID: groupID},
+		wait:     newTopicWait(brokers, topic, defaultLogger(logger)),
 		Handlers: handlers,
 		Logger:   defaultLogger(logger),
 		DLQ:      newDomainDLQWriter(brokers),
 	}
 }
 
-// Run consumes until ctx is cancelled or the reader fails. A message's offset
+// Run first waits for the topic to exist (ADR 0019) and only then builds the
+// reader and joins the group; a cancellation during the wait ends Run with the
+// context error, exactly like a cancellation inside the loop. It consumes until
+// ctx is cancelled or the reader fails. A message's offset
 // is committed only after HandleMessage returned nil; a transient failure
 // retries the SAME message with capped exponential backoff, up to
 // domainMaxHandlerAttempts, then dead-letters it.
 func (c *Consumer) Run(ctx context.Context) error {
+	if err := c.wait.await(ctx); err != nil {
+		return err // only ever the context error: cancelled while waiting
+	}
+	reader := c.Reader
+	if reader == nil {
+		reader = c.lazy.open()
+	}
 	loop := consumeLoop{
-		reader: c.Reader,
+		reader: reader,
 		handle: c.handleTraced,
 		logger: defaultLogger(c.Logger),
 		name:   c.Name,
@@ -96,9 +113,15 @@ func (c *Consumer) Run(ctx context.Context) error {
 	return loop.run(ctx)
 }
 
-// Close releases the reader and the dead-letter writer.
+// Close releases the reader (the injected one, or the one Run built; none
+// before Run is a no-op) and the dead-letter writer.
 func (c *Consumer) Close() error {
-	err := c.Reader.Close()
+	var err error
+	if c.Reader != nil {
+		err = c.Reader.Close()
+	} else {
+		err = c.lazy.close()
+	}
 	if c.DLQ != nil {
 		err = errors.Join(err, c.DLQ.Close())
 	}
