@@ -54,11 +54,11 @@ type Reader interface {
 // batch/async the commit and reintroduce a window where an offset moves
 // without the work being durable.
 //
-// kafkago.NewReader itself does not dial the broker synchronously -- the
-// real TCP connection is only established the first time FetchMessage
-// runs inside the consumer's own background goroutine (see cmd/api's
-// composition root), so constructing a Reader here never blocks process
-// startup on Kafka being reachable.
+// kafkago.NewReader starts the consumer-group join at CONSTRUCTION, so a
+// consumer builds its reader only from Run, after topicWait saw its topic
+// exist (ADR 0019, topic_wait.go): a group that joins a missing topic gets an
+// empty assignment and is never rebalanced. Constructing a consumer therefore
+// never touches Kafka.
 func readerConfig(brokers []string, topic, groupID string) kafkago.ReaderConfig {
 	return kafkago.ReaderConfig{
 		Brokers: brokers,
