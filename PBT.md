@@ -62,3 +62,5 @@
 - O1. A freshly created `ExpectedVolume` (`volume.Unknown`) has version 0 and its snapshot does not `Restore` (version < 1). That is by design: a version-0 row is new and the first Save writes version 1 (documented on the `version`/`dirty` fields). The model test therefore round-trips every row that has been changed at least once, and asserts that a version-0 row is the untouched UNKNOWN one.
 - O2. Consumer fuzz outcome is `nil` or `errPoison` (`DeadLetterInvalid` with a DLQ, as `NewConsumers` wires it) against the memory store; no transient error is reachable from event content there. A real Postgres store can still return transient errors (e.g. a concurrent update), which retry by design.
 - O3. Equivalent mutant: the `len(s) != 5` guard in `network.ParseClock` is redundant with `time.Parse("15:04", s)`, which already rejects any other length.
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
