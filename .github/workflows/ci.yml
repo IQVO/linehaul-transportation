@@ -182,9 +182,10 @@ jobs:
   # gated, and a new domain package is gated the moment it exists.
   # Thresholds/workers/timeout come from .gremlins.yaml, so this job, the
   # scheduled `mutation` job below and `make mutation` all agree.
-  # `ulimit -v 4000000` caps a runaway loop mutant (a counter decremented
-  # instead of incremented in schedule's planning loops): it then dies and
-  # counts KILLED instead of exhausting the runner VM.
+  # `ulimit -v 4000000` caps a mutant that allocates without bound: it then
+  # dies (counted KILLED) instead of exhausting the runner VM. The two
+  # schedule loop-counter mutants spin without allocating and end TIMED OUT,
+  # which gremlins also counts as detected.
   # ============================================================
   # CLASSIFICATION: TEST QUALITY (MUTATION TESTING, fast subset)
   # ============================================================

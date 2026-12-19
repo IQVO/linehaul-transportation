@@ -35,10 +35,12 @@ probe. 21 hand mutations of rules gremlins cannot generate (a dropped `UTC()`, a
 a skipped inbox claim, a retry loop that does not stop) are all killed; see `PBT.md`.
 
 The two TIMED OUT mutants are `INCREMENT_DECREMENT` on the loop counters at `schedule/pickup.go:47:32` and
-`schedule/plan.go:79:32`: the day loop never ends. gremlins counts a timeout as detected. macOS refuses `ulimit -v`,
-so locally they stay TIMED OUT; in CI the `ulimit -v 4000000` cap ends them (they count KILLED there), which is why
-CI and local killed counts can differ by these two. The cap was missing on develop: a runaway mutant could exhaust
-the runner VM and end the job as "The operation was canceled" instead of a verdict.
+`schedule/plan.go:79:32`: the day loop never ends. They spin without allocating, so they end TIMED OUT locally and in
+CI alike (PR #103's `mutation-fast` run shows the same two), and gremlins counts a timeout as detected. The
+`ulimit -v 4000000` cap added in this wave is the guard for the other kind of runaway mutant, one that allocates
+without bound (an `append` in a loop whose exit guard is negated): under the cap it dies and counts KILLED instead of
+exhausting the runner VM and ending the job as "The operation was canceled". None exists in this domain today; the
+cap was missing on develop.
 
 ## Equivalent mutants
 
