@@ -182,6 +182,10 @@ jobs:
   # gated, and a new domain package is gated the moment it exists.
   # Thresholds/workers/timeout come from .gremlins.yaml, so this job, the
   # scheduled `mutation` job below and `make mutation` all agree.
+  # `ulimit -v 4000000` caps a mutant that allocates without bound: it then
+  # dies (counted KILLED) instead of exhausting the runner VM. The two
+  # schedule loop-counter mutants spin without allocating and end TIMED OUT,
+  # which gremlins also counts as detected.
   # ============================================================
   # CLASSIFICATION: TEST QUALITY (MUTATION TESTING, fast subset)
   # ============================================================
@@ -197,6 +201,7 @@ jobs:
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
       - name: Mutation testing (every domain package)
         run: |
+          ulimit -v 4000000
           for pkg in ./internal/domain/*/; do
             echo "== gremlins unleash ${pkg%/}"
             gremlins unleash "${pkg%/}" || exit 1
@@ -217,7 +222,9 @@ jobs:
       - name: Install gremlins
         run: go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
       - name: Mutation testing (domain layer)
-        run: gremlins unleash ./internal/domain --workers 1 --timeout-coefficient 30
+        run: |
+          ulimit -v 4000000
+          gremlins unleash ./internal/domain --workers 1 --timeout-coefficient 30
       - name: Open or refresh the harness:red issue on a scheduled failure
         if: failure() && github.event_name == 'schedule'
         env:
@@ -266,7 +273,7 @@ jobs:
         run: |
           go test ./internal/domain/... -coverprofile=/tmp/cov.out -covermode=atomic
           go install github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0
-          gremlins unleash ./internal/domain --workers 1 --timeout-coefficient 30 > /tmp/gremlins.log 2>&1 || true
+          (ulimit -v 4000000; gremlins unleash ./internal/domain --workers 1 --timeout-coefficient 30 > /tmp/gremlins.log 2>&1) || true
           echo "### coverage-quality" >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/coverage-quality.py /tmp/cov.out /tmp/gremlins.log | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Open or refresh the harness:red issue on a scheduled failure
