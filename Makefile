@@ -26,9 +26,8 @@ COVERAGE_THRESHOLD := 90
 # network, volume): each one holds rules, so each one is gated. The shell glob below means a new
 # domain package is gated the moment it exists.
 # Thresholds/workers/timeout live in .gremlins.yaml so both use identical
-# settings. Pick your richest, most behaviourally-dense aggregate here —
-# not necessarily the biggest package, the one with the most branching
-# domain logic (see HARNESS.md's mutation-testing section).
+# settings. CI also caps memory with `ulimit -v 4000000` (macOS refuses it, so
+# a runaway loop mutant shows as TIMED OUT locally and KILLED in CI).
 MUTATION_FAST_PKG  := ./internal/domain/*/
 # The exhaustive scheduled run — kept in sync with the `mutation` CI job.
 MUTATION_FULL_PKG  := ./internal/domain
