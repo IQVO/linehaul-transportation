@@ -1,0 +1,707 @@
+# Interactions of linehaul-transportation (STANDARD.md Part B): every call this
+# context MAKES (technology + operation + business) and every event it consumes.
+#
+# Outbound rest / mcp / a2a interactions: NONE. CLAUDE.md: "calls no sibling at
+# runtime"; node, lane, assignment and label facts are event-fed local read models
+# (ADR 0003). The only invocation technology is event.publish, through the
+# transactional outbox drained by the always-on relay (ADR 0005).
+#
+# Use cases: internal/application/usecases declares ONE Go type that hosts them,
+# `Service`; each use case is a method of it, named in the entry id, the comment
+# and the purpose. useCase therefore reads `Service` everywhere.
+#
+# MCP (cmd/mcp, tools list_departures, get_departure) and A2A (cmd/a2a, skills
+# list_departures, get_departure) are read-only (ADR 0008, 0011): they run only
+# the queries ListDepartures/GetDeparture, which publish nothing, so no mcp/a2a
+# trigger appears on any interaction.
+apiVersion: warehouse/interactions/v1
+application: ../application.yaml
+
+interactions:
+  # --- GenerateDepartures
+  - id: generate-departures-publish-departure-scheduled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled }
+    business:
+      capability: departure.scheduling
+      process: horizon-roll
+      useCase: Service   # method GenerateDepartures
+      triggers:
+        - { kind: schedule, ref: horizon roll, actor: system }
+      purpose: "Announce a departure the horizon roll scheduled on an active lane schedule or at a vendor node cutoff."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: generate-departures-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: horizon-roll
+      useCase: Service   # method GenerateDepartures
+      triggers:
+        - { kind: schedule, ref: horizon roll, actor: system }
+      purpose: "Announce a future unbooked pickup departure cancelled because the declared cutoffs no longer produce it (PROFILE_REVISED)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleNodeRegistered
+  - id: handle-node-registered-publish-departure-scheduled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleNodeRegistered
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRegistered, actor: system }
+      purpose: "Announce a pickup departure scheduled at a vendor node cutoff after the node registered."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-registered-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleNodeRegistered
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRegistered, actor: system }
+      purpose: "Announce a future unbooked pickup departure cancelled because the revised plan no longer produces it (PROFILE_REVISED)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleProfileDeclared
+  - id: handle-profile-declared-publish-departure-scheduled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleProfileDeclared
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeOperationalProfileDeclared, actor: system }
+      purpose: "Announce a pickup departure scheduled at a vendor node cutoff after the node declared its operational profile."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-profile-declared-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleProfileDeclared
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeOperationalProfileDeclared, actor: system }
+      purpose: "Announce a future unbooked pickup departure cancelled because the revised plan no longer produces it (PROFILE_REVISED)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleNodeActivated
+  - id: handle-node-activated-publish-departure-scheduled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleNodeActivated
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeActivated, actor: system }
+      purpose: "Announce a pickup departure scheduled at a vendor node cutoff after the node became active."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-activated-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleNodeActivated
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeActivated, actor: system }
+      purpose: "Announce a future unbooked pickup departure cancelled because the revised plan no longer produces it (PROFILE_REVISED)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleLaneOpened
+  - id: handle-lane-opened-publish-departure-scheduled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleLaneOpened
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.lane.LaneOpened, actor: system }
+      purpose: "Announce a pickup departure scheduled at a vendor node cutoff after the lane opened."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-lane-opened-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: pickup-planning
+      useCase: Service   # method HandleLaneOpened
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.lane.LaneOpened, actor: system }
+      purpose: "Announce a future unbooked pickup departure cancelled because the revised plan no longer produces it (PROFILE_REVISED)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleNodeSuspended
+  - id: handle-node-suspended-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeSuspended
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeSuspended, actor: system }
+      purpose: "Announce a future pickup departure of the node cancelled because the node was suspended."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-suspended-publish-departure-capacity-changed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeSuspended
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeSuspended, actor: system }
+      purpose: "Announce the booked capacity released from a pickup departure cancelled because the node was suspended."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-suspended-publish-booking-moved
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeSuspended
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeSuspended, actor: system }
+      purpose: "Announce an assignment booking moved to the next pickup departure from the same origin after its departure was cancelled."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-suspended-publish-booking-failed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeSuspended
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeSuspended, actor: system }
+      purpose: "Announce an assignment booking that no later pickup departure from the same origin could hold after its departure was cancelled."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleNodeRetired
+  - id: handle-node-retired-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeRetired
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRetired, actor: system }
+      purpose: "Announce a future pickup departure of the node cancelled because the node was retired."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-retired-publish-departure-capacity-changed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeRetired
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRetired, actor: system }
+      purpose: "Announce the booked capacity released from a pickup departure cancelled because the node was retired."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-retired-publish-booking-moved
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeRetired
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRetired, actor: system }
+      purpose: "Announce an assignment booking moved to the next pickup departure from the same origin after its departure was cancelled."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-node-retired-publish-booking-failed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method HandleNodeRetired
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRetired, actor: system }
+      purpose: "Announce an assignment booking that no later pickup departure from the same origin could hold after its departure was cancelled."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- HandleLocked
+  - id: handle-locked-publish-departure-capacity-changed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged }
+    business:
+      capability: departure.booking
+      process: book-on-lock
+      useCase: Service   # method HandleLocked
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked, actor: system }
+      purpose: "Announce the booked capacity of a pickup departure after a locked assignment booked one package on it."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-locked-publish-booking-moved
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved }
+    business:
+      capability: departure.booking
+      process: book-on-lock
+      useCase: Service   # method HandleLocked
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked, actor: system }
+      purpose: "Announce a locked assignment rebooked onto the next pickup departure from the same origin because its departure was full, closed, cancelled or unknown."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: handle-locked-publish-booking-failed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed }
+    business:
+      capability: departure.booking
+      process: book-on-lock
+      useCase: Service   # method HandleLocked
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked, actor: system }
+      purpose: "Announce a locked assignment that could not be booked on any pickup departure from its origin."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- CancelDeparture
+  - id: cancel-departure-publish-departure-cancelled
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method CancelDeparture
+      triggers:
+        - { kind: api, via: rest, ref: cancelDeparture, actor: "human:network-ops-planner" }
+      purpose: "Announce a scheduled departure cancelled by the planner, with its reason."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: cancel-departure-publish-departure-capacity-changed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method CancelDeparture
+      triggers:
+        - { kind: api, via: rest, ref: cancelDeparture, actor: "human:network-ops-planner" }
+      purpose: "Announce the capacity of a departure after a booking left it or a rebooked one arrived on it."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: cancel-departure-publish-booking-moved
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method CancelDeparture
+      triggers:
+        - { kind: api, via: rest, ref: cancelDeparture, actor: "human:network-ops-planner" }
+      purpose: "Announce an assignment booking moved to the next pickup departure from the same origin after the planner cancelled its departure."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: cancel-departure-publish-booking-failed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCase: Service   # method CancelDeparture
+      triggers:
+        - { kind: api, via: rest, ref: cancelDeparture, actor: "human:network-ops-planner" }
+      purpose: "Announce an assignment booking that no later pickup departure could hold after the planner cancelled its departure."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ChangeDepartureCapacity
+  - id: change-departure-capacity-publish-departure-capacity-changed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged }
+    business:
+      capability: departure.capacity
+      process: capacity-adjustment
+      useCase: Service   # method ChangeDepartureCapacity
+      triggers:
+        - { kind: api, via: rest, ref: changeDepartureCapacity, actor: "human:network-ops-planner" }
+      purpose: "Announce the new package capacity the planner set on a scheduled departure."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- AddPackage
+  - id: add-package-publish-departure-capacity-changed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCapacityChanged }
+    business:
+      capability: departure.booking
+      process: load-building
+      useCase: Service   # method AddPackage
+      triggers:
+        - { kind: api, via: rest, ref: addPackageToLoad, actor: "human:sort-centre-operator" }
+      purpose: "Announce the booked capacity of a LINEHAUL or AIR departure after a package was added to its load (booking at AddPackage, G15)."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- CloseLoad
+  - id: close-load-publish-load-closed-analytics
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulAnalytics
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.analytics, type: com.retailnetwork.logistics.linehaul-transportation.load.LoadClosed }
+    business:
+      capability: load.handling
+      process: load-building
+      useCase: Service   # method CloseLoad
+      triggers:
+        - { kind: api, via: rest, ref: closeLoad, actor: "human:sort-centre-operator" }
+      purpose: "Analytics fact that a load was closed with its package count; the departure closes with it."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- DispatchLoad
+  - id: dispatch-load-publish-load-departed
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.load.LoadDeparted }
+    business:
+      capability: load.handling
+      process: load-dispatch
+      useCase: Service   # method DispatchLoad
+      triggers:
+        - { kind: api, via: rest, ref: dispatchLoad, actor: "human:sort-centre-operator" }
+      purpose: "Announce that a load left its origin node, with the departure kind and node type shipping-and-tracking needs."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: dispatch-load-publish-departure-departed-analytics
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulAnalytics
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.analytics, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureDeparted }
+    business:
+      capability: load.handling
+      process: load-dispatch
+      useCase: Service   # method DispatchLoad
+      triggers:
+        - { kind: api, via: rest, ref: dispatchLoad, actor: "human:sort-centre-operator" }
+      purpose: "Analytics fact that the trip of a departure left its origin node."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ReceiveLoad
+  - id: receive-load-publish-load-arrived
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.load.LoadArrived }
+    business:
+      capability: load.handling
+      process: load-receipt
+      useCase: Service   # method ReceiveLoad
+      triggers:
+        - { kind: api, via: rest, ref: receiveLoad, actor: "human:sort-centre-operator" }
+      purpose: "Announce that a load reached its destination node, with the departure kind and node type shipping-and-tracking needs."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: receive-load-publish-departure-arrived-analytics
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulAnalytics
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.analytics, type: com.retailnetwork.logistics.linehaul-transportation.departure.DepartureArrived }
+    business:
+      capability: load.handling
+      process: load-receipt
+      useCase: Service   # method ReceiveLoad
+      triggers:
+        - { kind: api, via: rest, ref: receiveLoad, actor: "human:sort-centre-operator" }
+      purpose: "Analytics fact that the trip of a departure reached its destination node."
+      criticality: best-effort
+      onFailure: outbox-retry
+
+subscriptions:
+  # --- node-topology
+  - id: consume-node-topology-node-registered
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.node.NodeRegistered] }
+    business:
+      capability: node.network-view
+      process: node-network-sync
+      useCases: [Service]   # method HandleNodeRegistered
+      purpose: "Store the node view (type, operator, time zone) and re-plan the pickups of the node and of the origins of lanes that end at it."
+  - id: consume-node-topology-node-operational-profile-declared
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.node.NodeOperationalProfileDeclared] }
+    business:
+      capability: node.network-view
+      process: node-network-sync
+      useCases: [Service]   # method HandleProfileDeclared
+      purpose: "Store the declared operational profile (cutoffs) when its revision is higher and re-plan the pickups, cancelling those the cutoffs no longer produce."
+  - id: consume-node-topology-node-activated
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.node.NodeActivated] }
+    business:
+      capability: node.network-view
+      process: node-network-sync
+      useCases: [Service]   # method HandleNodeActivated
+      purpose: "Mark the node ACTIVE and generate its pickup departures."
+  - id: consume-node-topology-node-suspended
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.node.NodeSuspended] }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCases: [Service]   # method HandleNodeSuspended
+      purpose: "Cancel every future scheduled pickup of the suspended node and rebook its assignments."
+  - id: consume-node-topology-node-retired
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.node.NodeRetired] }
+    business:
+      capability: departure.scheduling
+      process: departure-cancellation
+      useCases: [Service]   # method HandleNodeRetired
+      purpose: "Cancel every future scheduled pickup of the retired node and rebook its assignments."
+  - id: consume-node-topology-lane-opened
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.lane.LaneOpened] }
+    business:
+      capability: node.network-view
+      process: node-network-sync
+      useCases: [Service]   # method HandleLaneOpened
+      purpose: "Store or refresh the lane view (mode, transit minutes) and re-plan the pickups at its origin."
+  - id: consume-node-topology-lane-closed
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event: { channel: retailnetwork.node-topology.events, types: [com.retailnetwork.logistics.node-topology.lane.LaneClosed] }
+    business:
+      capability: node.network-view
+      process: node-network-sync
+      useCases: [Service]   # method HandleLaneClosed
+      purpose: "Mark the lane closed so no new departure is scheduled on it."
+  # --- order-sourcing
+  - id: consume-order-sourcing-fulfillment-released-to-node
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      consumerOperation: receiveOrderSourcingEvents
+      event: { channel: retailnetwork.order-sourcing.events, types: [com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode] }
+    business:
+      capability: departure.expected-volume
+      process: expected-volume-tracking
+      useCases: [Service]   # method HandleReleased
+      purpose: "Record the expected volume of the assignment released to a node, with its planned pickup departure."
+  - id: consume-order-sourcing-fulfillment-reassigned
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      consumerOperation: receiveOrderSourcingEvents
+      event: { channel: retailnetwork.order-sourcing.events, types: [com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReassigned] }
+    business:
+      capability: departure.expected-volume
+      process: expected-volume-tracking
+      useCases: [Service]   # method HandleReassigned
+      purpose: "Update the node of the assignment expected volume (view update only)."
+  - id: consume-order-sourcing-fulfillment-locked
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      consumerOperation: receiveOrderSourcingEvents
+      event: { channel: retailnetwork.order-sourcing.events, types: [com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentLocked] }
+    business:
+      capability: departure.booking
+      process: book-on-lock
+      useCases: [Service]   # method HandleLocked
+      purpose: "Book one package of the locked assignment on its pickup departure, rebook it on the next one from the same origin or report BookingFailed; a follower lock of a merged package books nothing."
+  - id: consume-order-sourcing-fulfillment-cancelled
+    operation:
+      asset: order-sourcing/asyncapi
+      id: publishOrderSourcingEvents
+      consumerOperation: receiveOrderSourcingEvents
+      event: { channel: retailnetwork.order-sourcing.events, types: [com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentCancelled] }
+    business:
+      capability: departure.expected-volume
+      process: expected-volume-tracking
+      useCases: [Service]   # method HandleCancelled
+      purpose: "Mark the assignment expected volume CANCELLED; the booking is not released."
+  # --- shipping-and-tracking
+  - id: consume-shipping-and-tracking-label-issued
+    operation:
+      asset: shipping-and-tracking/asyncapi
+      id: publishShippingAndTrackingEvents
+      consumerOperation: receiveShippingAndTrackingEvents
+      event: { channel: retailnetwork.shipping-and-tracking.events, types: [com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued] }
+    business:
+      capability: departure.expected-volume
+      process: expected-volume-tracking
+      useCases: [Service]   # method HandleLabelIssued
+      purpose: "Attach the issued tracking number to the assignment expected volume."
+  - id: consume-shipping-and-tracking-label-voided
+    operation:
+      asset: shipping-and-tracking/asyncapi
+      id: publishShippingAndTrackingEvents
+      consumerOperation: receiveShippingAndTrackingEvents
+      event: { channel: retailnetwork.shipping-and-tracking.events, types: [com.retailnetwork.logistics.shipping-and-tracking.label.LabelVoided] }
+    business:
+      capability: departure.expected-volume
+      process: expected-volume-tracking
+      useCases: [Service]   # method HandleLabelVoided
+      purpose: "Remove the voided tracking number from the expected volume projection; the booking stays."

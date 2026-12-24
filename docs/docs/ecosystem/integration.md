@@ -20,7 +20,7 @@ models and publishes two topics of its own. Everything else here is how others r
 | Downstream | analytics readers | Kafka, topic `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed` |
 | Clients | planners, operators, UIs | REST on `cmd/api` (Kong `/api/linehaul-transportation`) | `apis/openapi.yaml` |
 | Clients | AI agents | MCP on `cmd/mcp` (Kong `/api/mcp/linehaul-transportation`) | `list_departures`, `get_departure` |
-| Clients | peer agents | A2A on `cmd/a2a` (Kong `/api/a2a/linehaul-transportation`) | skills `list_departures`, `get_departure` |
+| Clients | peer agents | A2A on `cmd/a2a` (Kong `/api/a2a/linehaul-transportation`) | skills `list_departures`, `get_departure` (both authority `L1`, ADR 0016) |
 
 All Kafka messages are CloudEvents 1.0 in structured mode (`content-type: application/cloudevents+json; charset=UTF-8`); the CloudEvents `id` is the
 dedupe key, the `subject` and Kafka key are the aggregate id, and `type` is `com.retailnetwork.<tier>.<context>.<entity>.<EventName>`. REST, MCP and A2A are
@@ -36,7 +36,7 @@ Source: `internal/adapters/inbound/kafka/handlers.go`, `consumer.go`; contract c
 | node-topology | `...node.NodeOperationalProfileDeclared` | `nodeId`, `profileRevision`, `timezone`, `operatingHoursByDay`, `holidays`, `cutoffs[]`, `throughputCap` | Stores the profile, re-plans pickups |
 | node-topology | `...node.NodeActivated`, `NodeSuspended`, `NodeRetired` | `nodeId` | Pickups generated or cancelled |
 | node-topology | `...lane.LaneOpened` | `laneId`, `originNodeId`, `destinationNodeId`, `mode` (GROUND or AIR), `nominalTransitMinutes` | Creates or refreshes the lane view |
-| node-topology | `...lane.LaneClosed` | `laneId` | Lane closed: no new departures |
+| node-topology | `...lane.LaneClosed` | `laneId` | Lane closed: no new departures; its SCHEDULED departures not yet left are cancelled (`DepartureCancelled`, reason `LANE_CLOSED`), the origin's pickups are re-planned on another open lane and the bookings are rebooked (`BookingMoved` or `BookingFailed`), ADR 0018 |
 | order-sourcing | `com.retailnetwork.commerce.order-sourcing.assignment.FulfillmentReleasedToNode` | `assignmentId`, `releaseNo`, `orderId`, `groupNo`, `nodeId`, `pickupDepartureId` | Records the expected volume |
 | order-sourcing | `...assignment.FulfillmentReassigned` | `assignmentId`, `toNodeId` | Updates the node |
 | order-sourcing | `...assignment.FulfillmentLocked` | `assignmentId`, `orderId`, `groupNo`, `nodeId`, `pickupDepartureId`, optional `consolidatedInto` | Books capacity (`BookOnLock`); a lock with `consolidatedInto` (a follower of a merged package) books nothing, the carrier's lock books the one package (ADR 0014) |
@@ -93,7 +93,7 @@ If one of them is down, nothing happens here: the relay publishes regardless and
 | Interface | Where | Notes |
 | --- | --- | --- |
 | REST | `cmd/api` `:8080`, Kong `/api/linehaul-transportation` | Eleven resource paths plus `/healthz` and `/readyz`; errors are RFC 9457 problems; every POST needs `Idempotency-Key` |
-| MCP | `cmd/mcp` `:8090`, `/mcp`; Kong `/api/mcp/linehaul-transportation` (opt-in) | Read-only tools, see [MCP tools](/docs/mcp/tools) |
-| A2A | `cmd/a2a` `:8093`, `/` and `/a2a`; Agent Card `/.well-known/agent-card.json`; Kong `/api/a2a/linehaul-transportation` (opt-in) | Read-only skills; A2A carries delegation only, facts between contexts travel as CloudEvents |
+| MCP | `cmd/mcp` `:8090`, `/mcp`; Kong `/api/mcp/linehaul-transportation` (opt-in) | Read-only tools, each declaring `com.warehouse/authority` `L1` (ADR 0016), see [MCP tools](/docs/mcp/tools) |
+| A2A | `cmd/a2a` `:8093`, `/` and `/a2a`; Agent Card `/.well-known/agent-card.json`; Kong `/api/a2a/linehaul-transportation` (opt-in) | Read-only skills, each tagged `authority:L1` (ADR 0016); A2A carries delegation only, facts between contexts travel as CloudEvents |
 
 See [API overview](/docs/api-reference) for the endpoint table.

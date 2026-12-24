@@ -3,8 +3,10 @@ package memory
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
+	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 )
 
@@ -91,6 +93,25 @@ func (r *LaneViewRepository) ListByDestination(ctx context.Context, destination 
 	out := []network.LaneView{}
 	for _, k := range sortedKeys(r.s.data.lanes) {
 		if l := r.s.data.lanes[k]; l.Destination == destination {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+// ListClosedWithScheduled returns the CLOSED lanes with a SCHEDULED departure
+// leaving after departsAfter, by lane id, at most limit.
+func (r *LaneViewRepository) ListClosedWithScheduled(ctx context.Context, departsAfter time.Time, limit int) ([]network.LaneView, error) {
+	defer r.s.enter(ctx)()
+	pending := map[string]bool{}
+	for _, d := range r.s.data.departures {
+		if d.State == departure.StateScheduled && d.DepartsAt.After(departsAfter) {
+			pending[d.LaneID] = true
+		}
+	}
+	out := []network.LaneView{}
+	for _, k := range sortedKeys(r.s.data.lanes) {
+		if l := r.s.data.lanes[k]; !l.Open && pending[l.ID] && len(out) < limit {
 			out = append(out, l)
 		}
 	}

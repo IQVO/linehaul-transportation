@@ -90,7 +90,7 @@ func Card(cfg Config) *a2a.AgentCard {
 				ID:          skillListDepartures,
 				Name:        "Find departures and their remaining capacity",
 				Description: "Read the departure horizon by cutoffAt (then departureId), optionally only departures leaving one origin node (origin), bound for one destination node (destination) and/or whose cutoffAt falls in a window [from, to) (RFC 3339 instants, from inclusive, to exclusive); at most limit rows (1..1000, default 500). Each departure carries its lane, kind (PICKUP, LINEHAUL, AIR), nodes, cutoff/departs/arrives, capacity, booked and remaining packages and state (SCHEDULED, CLOSED, DEPARTED, ARRIVED, CANCELLED). Persists nothing.",
-				Tags:        []string{"linehaul", "departures", "capacity", "read"},
+				Tags:        []string{"linehaul", "departures", "capacity", "read", "authority:L1"},
 				InputModes:  []string{mediaTypeJSON},
 				Examples: []string{
 					`{"skill":"list_departures","arguments":{}}`,
@@ -101,7 +101,7 @@ func Card(cfg Config) *a2a.AgentCard {
 				ID:          skillGetDeparture,
 				Name:        "Look up where one departure stands",
 				Description: "Read one departure by its departureId: lane, kind, origin and destination nodes, cutoffAt (no booking after it), departsAt, arrivesAt, capacityPackages, bookedPackages, remainingPackages and state, plus cancelReason and cancelledAt once cancelled, departedAt once it left and arrivedAt once it arrived. Answers a 404 problem when no departure has that id. Persists nothing.",
-				Tags:        []string{"linehaul", "departures", "status", "read"},
+				Tags:        []string{"linehaul", "departures", "status", "read", "authority:L1"},
 				InputModes:  []string{mediaTypeJSON},
 				Examples: []string{
 					`{"skill":"get_departure","arguments":{"departureId":"dep-7f3a"}}`,

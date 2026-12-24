@@ -247,7 +247,7 @@ components:
       name: DepartureCancelled
       title: A scheduled departure was cancelled
       summary: A scheduled departure was cancelled.
-      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled`; stream `events`; subject and key = departureId. Raised by CancelDeparture (planner, NodeSuspended or NodeRetired of the origin node, or a revised node profile that no longer declares the cutoff). Assignments booked on it are rebooked: see BookingMoved and BookingFailed. Consumers: delivery-promise, order-sourcing.'
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureCancelled`; stream `events`; subject and key = departureId. Raised by CancelDeparture (planner, NodeSuspended or NodeRetired of the origin node, a revised node profile that no longer declares the cutoff, or LaneClosed of its lane). `reason` is free text: the text of a planner or one of the system reasons NODE_SUSPENDED, NODE_RETIRED, PROFILE_REVISED, LANE_CLOSED. Assignments booked on it are rebooked: see BookingMoved and BookingFailed. Consumers: delivery-promise, order-sourcing.'
       contentType: application/cloudevents+json
       tags:
       - name: departure
@@ -413,7 +413,7 @@ components:
       name: BookingMoved
       title: A booked assignment moved to the next departure from the same origin
       summary: A booked assignment moved to the next departure from the same origin.
-      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved`; stream `events`; subject and key = toDepartureId. Gap G14 (contracts-delta E13). Raised when the pickup departure named by FulfillmentLocked cannot hold the booking (cancelled, closed, full or unknown) or a booked departure is cancelled, and the next SCHEDULED departure from the same origin takes it. The node never changes after lock. Subject and key: `toDepartureId`. Consumers: delivery-promise, order-sourcing (re-promise).'
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved`; stream `events`; subject and key = toDepartureId. Gap G14 (contracts-delta E13). Raised when the pickup departure named by FulfillmentLocked cannot hold the booking (cancelled, closed, full or unknown) or a booked departure is cancelled, and the next SCHEDULED departure from the same origin takes it. The node never changes after lock. Also raised when a FAILED assignment is re-seated because a pickup was generated or gained room (policy RetryFailedBooking, ADR 0017): `fromDepartureId` is then the departure it failed on. Subject and key: `toDepartureId`. Consumers: delivery-promise, order-sourcing (re-promise).'
       contentType: application/cloudevents+json
       tags:
       - name: departure
@@ -650,7 +650,7 @@ components:
       name: LaneClosed
       title: A lane was closed
       summary: A lane was closed.
-      description: 'Consumed. `type` = `com.retailnetwork.logistics.node-topology.lane.LaneClosed`. Marks the LaneView row CLOSED: no new departure is scheduled on it (ErrLaneClosed). Departures already scheduled stay. Relied on: `laneId`.'
+      description: 'Consumed. `type` = `com.retailnetwork.logistics.node-topology.lane.LaneClosed`. Marks the LaneView row CLOSED: no new departure is scheduled on it (ErrLaneClosed). In the same transaction every SCHEDULED departure of the lane whose departsAt is still ahead is cancelled (reason LANE_CLOSED, at most 500 per event, the rest on the next horizon roll), the pickups of the origin of the lane are re-planned on another open lane, and each displaced booking is rebooked on the next pickup from the cancelled cutoff inclusive (BookingMoved) or fails (BookingFailed), ADR 0018. Relied on: `laneId`.'
       contentType: application/cloudevents+json
       tags:
       - name: consumed

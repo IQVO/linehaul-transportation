@@ -1,0 +1,20 @@
+{
+  "name": "com.retailnetwork.logistics/linehaul-transportation",
+  "version": "0.1.9",
+  "title": "Linehaul Transportation MCP",
+  "description": "Runs the middle mile: turns lanes into scheduled departures (including a pickup departure at every vendor node cutoff), keeps each departure's remaining capacity, builds loads of packages onto departures, and reports when loads depart and arrive.",
+  "websiteUrl": "https://iqvo.github.io/linehaul-transportation/",
+  "repository": {
+    "url": "https://github.com/IQVO/linehaul-transportation",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/linehaul-transportation",
+      "protocolVersions": [
+        "2025-11-25"
+      ]
+    }
+  ]
+}

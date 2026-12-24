@@ -3,6 +3,7 @@ package memory
 import (
 	"context"
 	"slices"
+	"sort"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
@@ -41,6 +42,31 @@ func (r *VolumeRepository) ListBookedOn(ctx context.Context, id departure.ID) ([
 		snap := r.s.data.volumes[k]
 		if snap.State != volume.StateBooked || snap.BookedOn != id {
 			continue
+		}
+		v, err := volume.Restore(snap)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// ListFailedByNode returns up to limit FAILED rows of the node, oldest failure
+// first (no failure time first, then failedAt, then assignment id).
+func (r *VolumeRepository) ListFailedByNode(ctx context.Context, nodeID string, limit int) ([]*volume.ExpectedVolume, error) {
+	defer r.s.enter(ctx)()
+	var snaps []volume.Snapshot
+	for _, k := range sortedKeys(r.s.data.volumes) {
+		if snap := r.s.data.volumes[k]; snap.State == volume.StateFailed && snap.NodeID == nodeID {
+			snaps = append(snaps, snap)
+		}
+	}
+	sort.SliceStable(snaps, func(i, j int) bool { return snaps[i].FailedAt.Before(snaps[j].FailedAt) })
+	out := []*volume.ExpectedVolume{}
+	for _, snap := range snaps {
+		if len(out) >= limit {
+			break
 		}
 		v, err := volume.Restore(snap)
 		if err != nil {

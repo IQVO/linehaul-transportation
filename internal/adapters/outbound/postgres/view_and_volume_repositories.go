@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -125,6 +126,22 @@ func (r *LaneViewRepo) list(ctx context.Context, column, nodeID string) ([]netwo
 	if err != nil {
 		return nil, fmt.Errorf("list lanes of node %s: %w", nodeID, err)
 	}
+	return scanLanes(rows)
+}
+
+// ListClosedWithScheduled implements ports.LaneViewRepository. The EXISTS
+// probe is served by idx_departures_lane_state_departs.
+func (r *LaneViewRepo) ListClosedWithScheduled(ctx context.Context, departsAfter time.Time, limit int) ([]network.LaneView, error) {
+	rows, err := queryFor(ctx, r.pool).Query(ctx, `SELECT `+laneColumns+` FROM lane_views l WHERE NOT l.open
+		AND EXISTS (SELECT 1 FROM departures d WHERE d.lane_id = l.id AND d.state = $1 AND d.departs_at > $2)
+		ORDER BY l.id LIMIT $3`, string(departure.StateScheduled), departsAfter.UTC(), limit)
+	if err != nil {
+		return nil, fmt.Errorf("list closed lanes with scheduled departures: %w", err)
+	}
+	return scanLanes(rows)
+}
+
+func scanLanes(rows pgx.Rows) ([]network.LaneView, error) {
 	defer rows.Close()
 	out := []network.LaneView{}
 	for rows.Next() {
@@ -165,19 +182,24 @@ type VolumeRepo struct{ pool *pgxpool.Pool }
 // NewVolumeRepo constructs a VolumeRepo over pool.
 func NewVolumeRepo(pool *pgxpool.Pool) *VolumeRepo { return &VolumeRepo{pool: pool} }
 
-const volumeColumns = `assignment_id, order_id, group_no, node_id, departure_id, release_no, booked_on, state, tracking_numbers, version`
+const volumeColumns = `assignment_id, order_id, group_no, node_id, departure_id, release_no, booked_on, state, tracking_numbers, version, failed_on, failed_reason, failed_at`
 
 func scanVolume(row pgx.Row) (*volume.ExpectedVolume, error) {
 	var (
 		s            volume.Snapshot
 		depID, state string
 		bookedOn     *string
+		failedOn     *string
+		failedReason *string
+		failedAt     *time.Time
 	)
 	if err := row.Scan(&s.AssignmentID, &s.OrderID, &s.GroupNo, &s.NodeID, &depID, &s.ReleaseNo, &bookedOn, &state,
-		&s.TrackingNumbers, &s.Version); err != nil {
+		&s.TrackingNumbers, &s.Version, &failedOn, &failedReason, &failedAt); err != nil {
 		return nil, err
 	}
 	s.DepartureID, s.BookedOn, s.State = departure.ID(depID), departure.ID(fromNullText(bookedOn)), volume.State(state)
+	s.FailedOn, s.FailedReason = departure.ID(fromNullText(failedOn)), volume.Reason(fromNullText(failedReason))
+	s.FailedAt = fromNull(failedAt)
 	return volume.Restore(s)
 }
 
@@ -218,6 +240,28 @@ func (r *VolumeRepo) ListBookedOn(ctx context.Context, id departure.ID) ([]*volu
 	return out, rows.Err()
 }
 
+// ListFailedByNode implements ports.VolumeRepository. The order matches the
+// partial index idx_expected_volumes_failed: rows that failed before ADR 0017
+// (no failed_at) come first.
+func (r *VolumeRepo) ListFailedByNode(ctx context.Context, nodeID string, limit int) ([]*volume.ExpectedVolume, error) {
+	rows, err := queryFor(ctx, r.pool).Query(ctx, `SELECT `+volumeColumns+` FROM expected_volumes
+		WHERE node_id = $1 AND state = $2 ORDER BY failed_at NULLS FIRST, assignment_id LIMIT $3`,
+		nodeID, string(volume.StateFailed), limit)
+	if err != nil {
+		return nil, fmt.Errorf("list failed volumes of node %s: %w", nodeID, err)
+	}
+	defer rows.Close()
+	out := []*volume.ExpectedVolume{}
+	for rows.Next() {
+		v, err := scanVolume(rows)
+		if err != nil {
+			return nil, fmt.Errorf("read expected volume: %w", err)
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
 // Save implements ports.VolumeRepository.
 func (r *VolumeRepo) Save(ctx context.Context, v *volume.ExpectedVolume) error {
 	s := v.Snapshot()
@@ -227,9 +271,10 @@ func (r *VolumeRepo) Save(ctx context.Context, v *volume.ExpectedVolume) error {
 	}
 	return inTx(ctx, r.pool, func(q querier) error {
 		args := []any{s.AssignmentID, s.OrderID, s.GroupNo, s.NodeID, string(s.DepartureID), s.ReleaseNo,
-			nullText(string(s.BookedOn)), string(s.State), tns, s.Version}
+			nullText(string(s.BookedOn)), string(s.State), tns, s.Version,
+			nullText(string(s.FailedOn)), nullText(string(s.FailedReason)), nullTime(s.FailedAt)}
 		if s.Version == 1 {
-			tag, err := q.Exec(ctx, `INSERT INTO expected_volumes (`+volumeColumns+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+			tag, err := q.Exec(ctx, `INSERT INTO expected_volumes (`+volumeColumns+`) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 				ON CONFLICT (assignment_id) DO NOTHING`, args...)
 			if err != nil {
 				return fmt.Errorf("insert expected volume %s: %w", s.AssignmentID, err)
@@ -237,7 +282,8 @@ func (r *VolumeRepo) Save(ctx context.Context, v *volume.ExpectedVolume) error {
 			return concurrent(tag.RowsAffected())
 		}
 		tag, err := q.Exec(ctx, `UPDATE expected_volumes SET order_id = $2, group_no = $3, node_id = $4, departure_id = $5,
-			release_no = $6, booked_on = $7, state = $8, tracking_numbers = $9, version = $10
+			release_no = $6, booked_on = $7, state = $8, tracking_numbers = $9, version = $10,
+			failed_on = $11, failed_reason = $12, failed_at = $13
 			WHERE assignment_id = $1 AND version = $10 - 1`, args...)
 		if err != nil {
 			return fmt.Errorf("update expected volume %s: %w", s.AssignmentID, err)

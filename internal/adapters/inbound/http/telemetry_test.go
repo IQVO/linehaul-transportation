@@ -112,6 +112,16 @@ func TestRouterRequestLogShape(t *testing.T) {
 	}
 }
 
+func TestRouterDoesNotTraceProbes(t *testing.T) {
+	recorder := recordSpans(t)
+
+	serve(t, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)), "/healthz")
+
+	if spans := recorder.Ended(); len(spans) != 0 {
+		t.Errorf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}
+
 func TestRouterDoesNotLogProbes(t *testing.T) {
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&buf, nil))

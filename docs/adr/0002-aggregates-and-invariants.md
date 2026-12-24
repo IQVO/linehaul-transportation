@@ -130,8 +130,9 @@ cancelled ones.
 one. For an ACTIVE node the pickups are re-planned: missing ones are scheduled; future SCHEDULED pickups of the node that are no
 longer in the plan and have `booked = 0` are cancelled (`PROFILE_REVISED`); booked ones stay.
 
-**A12. LaneClosed.** It marks the LaneView row CLOSED and cancels nothing (the model names no reaction); `ErrLaneClosed` only
-guards new scheduling and a planner cancels departures by hand.
+**A12. LaneClosed.** It marks the LaneView row CLOSED; `ErrLaneClosed` guards new scheduling. Amended by
+[ADR 0018](./0018-a-closed-lane-cancels-its-departures.md): in the same unit of work the future SCHEDULED departures of the lane are
+cancelled with reason `LANE_CLOSED` and their bookings rebooked (A15).
 
 **A13. Booking at lock (BookOnLock, G15).** `FulfillmentLocked` books exactly one package per assignment on its pickup
 departure, once: `ExpectedVolume` records `bookedOn` and a repeated lock books nothing. Packages beyond the first of a group are
@@ -149,6 +150,10 @@ it, publish `DepartureCapacityChanged` for it and `BookingMoved{assignmentId, fr
 and, in the same transaction, rebooks every assignment booked on it by A14 (reason `DEPARTURE_CANCELLED`), after all departures of
 one event were cancelled so a sibling being cancelled is never a target. ReleaseCapacity is allowed on SCHEDULED and CANCELLED
 departures; on a cancelled departure it publishes no `DepartureCapacityChanged` (the cancellation is the signal).
+Amended by [ADR 0018](./0018-a-closed-lane-cancels-its-departures.md): a booking that leaves a CANCELLED or FULL departure takes the
+next pickup from that departure's cutoff **inclusive**, never that departure itself (still `cutoffAt > now`), so a same-cutoff pickup
+on another lane qualifies; RetryFailedBooking does the same for a row that failed with `DEPARTURE_CANCELLED` or `DEPARTURE_FULL`.
+CLOSED refusals keep the strictly later cutoff of A14.
 
 **A16. Reassigned and Cancelled.** Assignments are reassigned and cancelled only before LOCKED, so nothing is booked yet: both
 update `ExpectedVolume` only. If order-sourcing ever cancels after the lock the capacity stays booked until the departure leaves
@@ -196,7 +201,7 @@ placeholders of the docs pack (`invalid-state-transition`, `concurrent-modificat
 `ErrConcurrentUpdate` (hot pickup rows); REST returns 409 `concurrent-update`.
 
 **A27. Cancel reasons.** REST reasons are free text of 1..200 characters; system reasons are `NODE_SUSPENDED`, `NODE_RETIRED`,
-`PROFILE_REVISED`.
+`PROFILE_REVISED`, `LANE_CLOSED` (ADR 0018).
 
 **A28. ReleaseCapacity has no event trigger of its own.** It is used by the rebooking of A15 only (G15 removed the release branch).
 

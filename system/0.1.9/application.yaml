@@ -1,0 +1,36 @@
+# linehaul-transportation 0.1.9 (v0.1.9, e316af4) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: linehaul-transportation
+  name: Linehaul Transportation
+  kind: bounded-context
+  version: 0.1.9
+  description: Linehaul Transportation - pickup and linehaul departures, loads and volume forecasts; consumes
+    node-topology, order-sourcing and shipping-and-tracking events and publishes its own on the outbox
+    relay
+  repository: https://github.com/IQVO/linehaul-transportation
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: retail-network
+  name: Retail Network
+  summary: 'The retail fulfillment network: a separate organization owning the customer, the catalogue,
+    the delivery promise, order sourcing and the parcel network.'
+boundedContext:
+  id: linehaul-transportation
+  name: Linehaul Transportation
+  classification: Supporting
+  tier: Retail Network, logistics tier
+  purpose: 'Runs the middle mile: turns lanes into scheduled departures (including a pickup departure
+    at every vendor node cutoff), keeps each departure''s remaining capacity, builds loads of packages
+    onto departures, and reports when loads depart and arrive.'
+  publishes:
+  - retailnetwork.linehaul-transportation.analytics
+  - retailnetwork.linehaul-transportation.events
+tags:
+- departure
+- load
+- lane-schedule
+assets: system-assets.yaml
+interactions: interactions.yaml

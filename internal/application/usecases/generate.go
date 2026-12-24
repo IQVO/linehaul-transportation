@@ -17,6 +17,7 @@ const (
 	ReasonNodeSuspended  = "NODE_SUSPENDED"
 	ReasonNodeRetired    = "NODE_RETIRED"
 	ReasonProfileRevised = "PROFILE_REVISED"
+	ReasonLaneClosed     = "LANE_CLOSED"
 )
 
 // GenerateReport says what one run of GenerateDepartures did.
@@ -28,7 +29,8 @@ type GenerateReport struct {
 }
 
 // GenerateDepartures is policy HorizonRoll: it keeps the 14-day horizon of
-// every ACTIVE lane schedule and of every pickup-eligible vendor node. A rerun
+// every ACTIVE lane schedule and of every pickup-eligible vendor node, and
+// cancels what a CLOSED lane still has planned (ADR 0018). A rerun
 // schedules nothing new (ADR 0002 A1, A6). One failing schedule or node is
 // counted and logged; the rest still run. It returns the context error if ctx ends.
 func (s *Service) GenerateDepartures(ctx context.Context) (GenerateReport, error) {
@@ -41,6 +43,9 @@ func (s *Service) GenerateDepartures(ctx context.Context) (GenerateReport, error
 		n, err := s.generateLane(ctx, sc.LaneID())
 		rep.add(n, err)
 		s.logFailure(ctx, "lane schedule", sc.LaneID(), err)
+	}
+	if err := s.sweepClosedLanes(ctx, &rep); err != nil {
+		return rep, err
 	}
 	nodes, err := s.Nodes.ListPickupEligible(ctx)
 	if err != nil {
@@ -182,26 +187,39 @@ func (s *Service) pickupPlan(ctx context.Context, nodeID string, now time.Time) 
 // ensurePickups is policy PickupFromCutoffs for one node, inside the caller's
 // unit of work: it schedules the missing pickups of the horizon and cancels the
 // future unbooked ones that the declared cutoffs no longer produce (ADR 0002
-// A7 to A11). Anything missing (node, profile, lane) makes it a no-op.
+// A7 to A11), then runs policy RetryFailedBooking for the node (ADR 0017).
+// Anything missing (node, profile, lane) makes it a no-op.
 func (s *Service) ensurePickups(ctx context.Context, nodeID string) ([]shared.Event, error) {
-	now := s.Clock.Now()
-	specs, planned, err := s.pickupPlan(ctx, nodeID, now)
+	b := s.newBookingSet(ctx)
+	planned, err := s.planPickups(ctx, b, nodeID)
 	if err != nil || !planned {
 		return nil, err
 	}
+	// New pickups may seat the assignments that failed for want of one (ADR 0017).
+	if err := b.retryFailed(nodeID); err != nil {
+		return nil, err
+	}
+	return b.events, nil
+}
+
+// planPickups schedules the missing pickups of the node's horizon and cancels
+// the stale unbooked ones, collecting the events in b; it reports whether the
+// node could be planned.
+func (s *Service) planPickups(ctx context.Context, b *bookingSet, nodeID string) (bool, error) {
+	specs, planned, err := s.pickupPlan(ctx, nodeID, b.now)
+	if err != nil || !planned {
+		return false, err
+	}
 	evs, err := s.scheduleSpecs(ctx, specs)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	stale, err := s.stalePickups(ctx, nodeID, specs, now)
+	b.events = append(b.events, evs...)
+	stale, err := s.stalePickups(ctx, nodeID, specs, b.now)
 	if err != nil || len(stale) == 0 {
-		return evs, err
+		return true, err
 	}
-	b := s.newBookingSet(ctx)
-	if err := b.cancel(stale, ReasonProfileRevised, false); err != nil {
-		return nil, err
-	}
-	return append(evs, b.events...), nil
+	return true, b.cancel(stale, ReasonProfileRevised, false)
 }
 
 // stalePickups returns the future SCHEDULED pickups of the node that are not in
