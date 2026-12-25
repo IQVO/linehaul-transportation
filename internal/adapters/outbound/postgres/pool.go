@@ -6,7 +6,9 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -32,5 +34,16 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		return err
 	}
 
-	return pgxpool.NewWithConfig(ctx, config)
+	// Child spans per statement (text only, never argument values) and the
+	// pool statistics on the global MeterProvider.
+	config.ConnConfig.Tracer = otelpgx.NewTracer()
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		return nil, err
+	}
+	if err := otelpgx.RecordStats(pool); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("postgres: record pool stats: %w", err)
+	}
+	return pool, nil
 }

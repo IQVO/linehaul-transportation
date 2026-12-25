@@ -137,7 +137,8 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 	logger := defaultLogger(c.Logger)
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "consumer", c.Name, "topic", c.Topic, "error", sanitizeErr(err))
+		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "consumer", c.Name, "topic", c.Topic, "error", describeDecodeErr(err))
+		markRejected(ctx, "not a valid CloudEvent")
 		return nil
 	}
 	handle, ok := c.Handlers[e.Type()]
@@ -152,6 +153,7 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 		logger.WarnContext(ctx, "dead-lettering an event that can never be applied", "consumer", c.Name, "type", sanitizeLog(e.Type()), "event_id", sanitizeLog(e.ID()), "error", sanitizeErr(err))
 		return fmt.Errorf("%w: %w", errPoison, err)
 	}
+	markRejected(ctx, "event can never be applied")
 	logger.WarnContext(ctx, "skipping an event that can never be applied", "consumer", c.Name, "type", sanitizeLog(e.Type()), "event_id", sanitizeLog(e.ID()), "error", sanitizeErr(err))
 	return nil
 }
@@ -160,7 +162,8 @@ func (c *Consumer) HandleMessage(ctx context.Context, value []byte) error {
 func decodeData[T any](e ce.Event) (T, error) {
 	var v T
 	if err := e.DataAs(&v); err != nil {
-		return v, fmt.Errorf("%w: %w", errBadPayload, err)
+		// Never wrap err: the SDK quotes the whole payload in its text.
+		return v, fmt.Errorf("%w: %s", errBadPayload, describeDecodeErr(err))
 	}
 	return v, nil
 }
