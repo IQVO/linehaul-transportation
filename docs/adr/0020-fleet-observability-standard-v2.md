@@ -13,7 +13,7 @@ message. It left Postgres, the relay publish, dead-letter publishes and MCP tool
 ## Decision
 
 - Every `pgxpool` is traced by `otelpgx` (child spans, statement text only, never argument values) and reports its pool
-  statistics.
+  statistics; `outbound/pgtrace` reduces query errors to their SQLSTATE.
 - One producer span `<topic> publish` per published message: the relay parents it to the trace the outbox stored, a
   dead-letter publish to the failed consume span. The message carries that span's `traceparent`.
 - Consume-loop logs and dead-letter publishes stay on the failed attempt's trace; a message committed past because it
@@ -22,7 +22,8 @@ message. It left Postgres, the relay publish, dead-letter publishes and MCP tool
   tool and skill ids, otherwise `unknown`; no client text is recorded.
 - One HTTP chain, `internal/adapters/httpobs.UseObservability`, on REST, MCP and A2A; `/healthz` and `/readyz` produce
   no span, metric or log line.
-- A decode failure is described (offset, field, attribute names), never quoted.
+- A decode failure is described (offset, field, attribute names), never quoted. Validation and Postgres errors are
+  logged, spanned and written to `x-dlq-error` as a fixed reason.
 - `cmd/api` logs on stdout like the other binaries.
 - A fitness test fails on a JSON log handler without trace ids or a `pgxpool` without a tracer.
 
