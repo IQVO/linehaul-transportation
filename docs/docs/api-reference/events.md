@@ -19,7 +19,7 @@ Every message is a CloudEvents 1.0 event in structured mode; the Kafka header `c
 | `specversion` | `1.0` |
 | `id` | UUID minted once per occurrence and persisted in `outbox_events.event_id`, so a relay retry republishes the same id (dedupe key) |
 | `source` | `/retailnetwork/linehaul-transportation` |
-| `type` | `com.retailnetwork.logistics.linehaul-transportation.<entity>.<EventName>`; entity `departure` or `load` (the booking events use `departure`) |
+| `type` | `com.retailnetwork.logistics.linehaul-transportation.<entity>.<EventName>`; entity `departure`, `load` or `sortplan` (the booking events use `departure`) |
 | `subject` | the aggregate id (`departureId` or `loadId`; for `BookingMoved` the new departure, for `BookingFailed` the departure) |
 | `time` | domain occurred-at, UTC |
 | `datacontenttype` | `application/json` |
@@ -37,6 +37,7 @@ Consumers dispatch on the full `type`, ignore unknown types and dedupe on `id`. 
 | `departure.DepartureCancelled` | `CancelDeparture`, node suspension or retirement, profile revision | `departureId`, `reason`, `cancelledAt` |
 | `departure.BookingMoved` | an assignment rebooked onto the next pickup | `assignmentId`, `fromDepartureId`, `toDepartureId` |
 | `departure.BookingFailed` | a booking could not be placed | `assignmentId`, `departureId`, `reason` (`DEPARTURE_CANCELLED`, `DEPARTURE_CLOSED`, `DEPARTURE_FULL`, `DEPARTURE_UNKNOWN`) |
+| `sortplan.SortPlanPublished` (subject `nodeId:date`, no consumer yet) | `PUT /sort-plans/{nodeId}/{date}` | `nodeId`, `date`, `revision`, `entries[{destinationStationNodeId, departureId, sortPosition}]` |
 | `load.LoadDeparted` | `DispatchLoad` | `loadId`, `departureId`, `originNodeId`, `trackingNumbers[]`, `departedAt`, `departureKind`, `nodeType` |
 | `load.LoadArrived` | `ReceiveLoad` | `loadId`, `departureId`, `destinationNodeId`, `trackingNumbers[]`, `arrivedAt`, `departureKind`, `nodeType` |
 

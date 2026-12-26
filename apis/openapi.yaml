@@ -32,7 +32,74 @@ tags:
     description: Scheduled trips on lanes with cutoff and package capacity (aggregate Departure).
   - name: Loads
     description: Packages consolidated onto one departure at its origin node (aggregate Load).
+  - name: Sort plans
+    description: Which departure serves which delivery station at a sortation center (aggregate SortPlan).
 paths:
+  /sort-plans/{nodeId}/{date}:
+    parameters:
+      - $ref: '#/components/parameters/SortNodeId'
+      - $ref: '#/components/parameters/SortDate'
+    put:
+      tags: [Sort plans]
+      operationId: publishSortPlan
+      summary: Publish or replace the sort plan of a sortation center for a date (PublishSortPlan)
+      description: >-
+        Replaces the whole plan (201 on creation, 200 afterwards) and publishes
+        SortPlanPublished. The same entries again change nothing and publish
+        nothing. An empty entries array clears the plan. The node must be a
+        SORTATION_CENTER (node-not-sortation-center). Every departure must
+        leave that node (departure-not-at-node), be SCHEDULED
+        (departure-closed), be LINEHAUL or AIR and depart on the date in the
+        node's time zone (validation-failed). A station appears once
+        (validation-failed). Departures can be cancelled later, so republish
+        then; GET shows the state of each.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishSortPlanRequest'
+      responses:
+        '200':
+          description: Plan replaced, or unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SortPlan'
+        '201':
+          description: Plan published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SortPlan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Sort plans]
+      operationId: getSortPlan
+      summary: Get the sort plan of a node and date
+      description: Returns the plan with the current state of each of its departures.
+      responses:
+        '200':
+          description: The sort plan.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SortPlan'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /lane-schedules:
     post:
       tags: [Lane schedules]
@@ -474,7 +541,8 @@ components:
         not stored and the key is released, so a retry under the same key runs
         again (with another body it is a new request). These problem types are
         not stored and release the key: concurrent-update, departure-closed,
-        departure-full, illegal-transition, lane-closed, not-found,
+        departure-full, departure-not-at-node, illegal-transition,
+        lane-closed, node-not-sortation-center, not-found,
         package-already-loaded. A server failure (5xx) is never stored. While a
         key holds a stored answer, the same key with another request is 409
         idempotency-key-reused.
@@ -499,6 +567,21 @@ components:
       description: Opaque cursor taken from nextCursor of the previous page.
       schema:
         type: string
+    SortNodeId:
+      name: nodeId
+      in: path
+      required: true
+      description: Sortation center node id (owned by node-topology).
+      schema:
+        type: string
+    SortDate:
+      name: date
+      in: path
+      required: true
+      description: Local date at the node.
+      schema:
+        type: string
+        format: date
     LaneId:
       name: laneId
       in: path
@@ -575,7 +658,8 @@ components:
     Unprocessable:
       description: >-
         Validation failure. Types: overlapping-slots (ErrOverlappingSlots),
-        invalid-departure-times (ErrInvalidDepartureTimes) and validation-failed.
+        invalid-departure-times (ErrInvalidDepartureTimes),
+        node-not-sortation-center, departure-not-at-node and validation-failed.
         An empty request body is decoded as all-zero values and fails here
         (validation-failed), not as a 400.
       content:
@@ -744,6 +828,54 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LaneScheduleSlot'
+    SortPlanEntryInput:
+      type: object
+      required: [destinationStationNodeId, departureId, sortPosition]
+      properties:
+        destinationStationNodeId:
+          type: string
+        departureId:
+          type: string
+        sortPosition:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: Chute or lane label, trimmed, without control characters.
+    PublishSortPlanRequest:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/SortPlanEntryInput'
+    SortPlan:
+      type: object
+      required: [nodeId, date, revision, entries]
+      properties:
+        nodeId:
+          type: string
+        date:
+          type: string
+          format: date
+        revision:
+          type: integer
+          minimum: 1
+        entries:
+          type: array
+          items:
+            type: object
+            required: [destinationStationNodeId, departureId, sortPosition, departureState]
+            properties:
+              destinationStationNodeId:
+                type: string
+              departureId:
+                type: string
+              sortPosition:
+                type: string
+              departureState:
+                $ref: '#/components/schemas/DepartureState'
     OpenLoadRequest:
       type: object
       required: [departureId]

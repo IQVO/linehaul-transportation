@@ -102,6 +102,28 @@ const sidebar: SidebarsConfig = {
         },
       ],
     },
+    {
+      type: "category",
+      label: "Sort plans",
+      link: {
+        type: "doc",
+        id: "api-reference/rest/sort-plans",
+      },
+      items: [
+        {
+          type: "doc",
+          id: "api-reference/rest/publish-sort-plan",
+          label: "Publish or replace the sort plan of a sortation center for a date (PublishSortPlan)",
+          className: "api-method put",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/get-sort-plan",
+          label: "Get the sort plan of a node and date",
+          className: "api-method get",
+        },
+      ],
+    },
   ],
 };
 

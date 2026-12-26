@@ -67,6 +67,8 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 	s.keyed(r, "/loads/{loadId}/receipts", s.handleReceiveLoad)
 	r.Get("/departures", s.handleListDepartures)
 	r.Get("/departures/{departureId}", s.handleGetDeparture)
+	r.Put("/sort-plans/{nodeId}/{date}", s.handlePublishSortPlan)
+	r.Get("/sort-plans/{nodeId}/{date}", s.handleGetSortPlan)
 	return r
 }
 

@@ -9,6 +9,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
+	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 )
 
 // problemBaseURI is the namespace of this service's RFC 7807 `type` URIs.
@@ -62,6 +63,8 @@ var problemCatalogue = []struct {
 	{ports.ErrNotFound, problem{http.StatusNotFound, "not-found", "Not found"}, replayRetryable},
 	{departure.ErrInvalidDepartureTimes, problem{http.StatusUnprocessableEntity, "invalid-departure-times", "Departure times are invalid"}, replayFinal},
 	{schedule.ErrOverlappingSlots, problem{http.StatusUnprocessableEntity, "overlapping-slots", "Slots of a lane overlap"}, replayFinal},
+	{sortplan.ErrNotSortationCenter, problem{http.StatusUnprocessableEntity, "node-not-sortation-center", "Node is not a sortation center"}, replayRetryable},
+	{sortplan.ErrDepartureNotAtNode, problem{http.StatusUnprocessableEntity, "departure-not-at-node", "Departure is not at the node"}, replayRetryable},
 	{shared.ErrValidation, problem{http.StatusUnprocessableEntity, "validation-failed", "Validation failed"}, replayFinal},
 	{departure.ErrDepartureFull, problem{http.StatusConflict, "departure-full", "Departure is full"}, replayRetryable},
 	{departure.ErrLaneClosed, problem{http.StatusConflict, "lane-closed", "Lane is closed"}, replayRetryable},

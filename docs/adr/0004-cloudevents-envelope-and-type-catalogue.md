@@ -30,8 +30,8 @@ linehaul-transportation publishes and the list of the types it consumes.
 - `data` is camelCase; optional fields are omitted when absent (never null);
   arrays are always present; instants are RFC 3339 UTC.
 - Built and decoded only through `internal/adapters/kafka/cloudevents`.
-- `<entity>` is the raising aggregate, lowercase, no separators: `departure` or
-  `load`. Tier is `logistics`.
+- `<entity>` is the raising aggregate, lowercase, no separators: `departure`,
+  `load` or `sortplan` (whose subject is `nodeId:date`, ADR 0021). Tier is `logistics`.
 
 ### Published types
 
@@ -49,6 +49,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.load.LoadDeparted stre
 type: com.retailnetwork.logistics.linehaul-transportation.load.LoadArrived stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed stream: events
+type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished stream: events
 ```
 
 | Event | Subject / key | Raised when | `data` |
@@ -61,6 +62,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFaile
 | `LoadClosed` | `loadId` | CloseLoad is saved | `{loadId, departureId, packageCount}` |
 | `LoadDeparted` | `loadId` | DispatchLoad is saved | `{loadId, departureId, originNodeId, trackingNumbers, departedAt, departureKind, nodeType}` |
 | `LoadArrived` | `loadId` | ReceiveLoad is saved | `{loadId, departureId, destinationNodeId, trackingNumbers, arrivedAt, departureKind, nodeType}` |
+| `SortPlanPublished` | `nodeId:date` | a sort plan is published or replaced (ADR 0021); no consumer yet | `{nodeId, date, revision, entries: [{destinationStationNodeId, departureId, sortPosition}]}` |
 | `BookingMoved` | `toDepartureId` | an assignment is rebooked on the next departure | `{assignmentId, fromDepartureId, toDepartureId}` |
 | `BookingFailed` | `departureId` | no departure can hold the assignment | `{assignmentId, departureId, reason}` |
 
