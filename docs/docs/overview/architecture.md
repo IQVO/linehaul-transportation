@@ -24,7 +24,7 @@ internal/
     inbound/kafka/            the node-topology, order-sourcing and shipping-and-tracking consumers, dead letters, tracing
     inbound/mcp/              MCP tools list_departures and get_departure
     inbound/a2a/              A2A executor and skills list_departures and get_departure
-    inbound/requestlog/       one structured log line per request
+    httpobs/                  the HTTP chain: span, request metrics, request log (probes excluded)
     outbound/postgres/        pgx repositories, unit of work, embedded golang-migrate SQL, outbox and inbox tables
     outbound/kafka/           relay sink (integration and analytics writers), broker health check
     outbound/outbox/          the relay loop

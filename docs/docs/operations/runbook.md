@@ -64,7 +64,7 @@ The relay, the horizon roll and the consumers are workers: if any of them return
 
 Embedded in the image (`internal/adapters/outbound/postgres/migrations/`) and applied by golang-migrate on every boot of every binary over the direct
 DSN; there is no separate migration job. Concurrent boots are serialised by golang-migrate's advisory lock. They create `departures`,
-`lane_schedules`, `loads`, `load_packages`, `expected_volumes`, `node_views`, `lane_views`, `outbox_events`, `processed_events` and
+`lane_schedules`, `loads`, `load_packages`, `expected_volumes`, `node_views`, `lane_views`, `package_destinations`, `outbox_events`, `processed_events` and
 `idempotency_keys` (see [Entity-relationship](/docs/ddd/entity-relationship)). Never point `MIGRATIONS_DATABASE_URL` at the pooled listener.
 
 ## Kafka topics and consumer groups

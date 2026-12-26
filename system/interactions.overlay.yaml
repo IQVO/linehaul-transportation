@@ -436,6 +436,24 @@ interactions:
       criticality: best-effort
       onFailure: outbox-retry
 
+  # --- PublishSortPlan
+  - id: publish-sort-plan-publish-sort-plan-published
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished }
+    business:
+      capability: sortation.planning
+      process: sort-planning
+      useCase: Service   # method PublishSortPlan
+      triggers:
+        - { kind: api, via: rest, ref: publishSortPlan, actor: "human:network-ops-planner" }
+      purpose: "Announce the sort plan a sortation center published or replaced for a date."
+      criticality: best-effort
+      onFailure: outbox-retry
+
   # --- ChangeDepartureCapacity
   - id: change-departure-capacity-publish-departure-capacity-changed
     technology: event.publish
@@ -693,7 +711,7 @@ subscriptions:
       capability: departure.expected-volume
       process: expected-volume-tracking
       useCases: [Service]   # method HandleLabelIssued
-      purpose: "Attach the issued tracking number to the assignment expected volume."
+      purpose: "Attach the issued tracking number to the assignment expected volume and keep the delivery station of the package."
   - id: consume-shipping-and-tracking-label-voided
     operation:
       asset: shipping-and-tracking/asyncapi

@@ -145,5 +145,5 @@ func newLogger(level string) *slog.Logger {
 	if err := l.UnmarshalText([]byte(level)); err != nil {
 		l = slog.LevelInfo
 	}
-	return slog.New(telemetry.WithTraceContext(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: l})))
+	return slog.New(telemetry.WithTraceContext(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: l})))
 }

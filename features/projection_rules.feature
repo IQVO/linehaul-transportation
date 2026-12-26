@@ -85,3 +85,28 @@ Feature: Out-of-order and repeated facts of the assignment projection
   Scenario: An assignment id of 65 characters is refused
     When a label with tracking number "TRK-9" is issued for an assignment whose id has 65 characters
     Then the command is refused with "validation-failed"
+
+  Scenario: The delivery station a label names is kept for the package
+    When a label with tracking number "TRK-9" naming the delivery station "ds-1" is issued for the assignment "as-7"
+    Then the command succeeds
+    And the package "TRK-9" is destined for the delivery station "ds-1"
+    And no event was published by the last command
+
+  Scenario: A label without a delivery station is processed as before and stores none
+    When a label with tracking number "TRK-9" is issued for the assignment "as-7"
+    Then the command succeeds
+    And the assignment "as-7" tracks the label "TRK-9"
+    And the package "TRK-9" has no known delivery station
+
+  Scenario: A delivery station that is not a valid id is ignored and the label is still kept
+    When a label with tracking number "TRK-9" naming the delivery station "not a node" is issued for the assignment "as-7"
+    Then the command succeeds
+    And the assignment "as-7" tracks the label "TRK-9"
+    And the package "TRK-9" has no known delivery station
+
+  Scenario: Voiding a label removes the delivery station of its package
+    Given a label with tracking number "TRK-9" naming the delivery station "ds-1" is issued for the assignment "as-7"
+    When the label with tracking number "TRK-9" is voided
+    Then the command succeeds
+    And the assignment "as-7" tracks no labels
+    And the package "TRK-9" has no known delivery station

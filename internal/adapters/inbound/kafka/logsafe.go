@@ -1,7 +1,11 @@
 package kafka
 
 import (
+	"errors"
 	"strings"
+
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
+	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 )
 
 // Event-derived values (CloudEvent ids, types, subjects, payload fields, decode
@@ -18,5 +22,21 @@ func sanitizeErr(err error) string {
 	if err == nil {
 		return ""
 	}
-	return sanitizeLog(err.Error())
+	return sanitizeLog(errdesc.Safe(err))
+}
+
+// errText is what a log line, a span or a dead-letter header may say about
+// err. A validation error quotes payload values and a Postgres error quotes row
+// values, so both are reduced to a fixed reason. errBadPayload errors are built
+// without values (decodeData) and keep their text.
+func errText(err error) string {
+	var pgErr interface{ SQLState() string }
+	switch {
+	case errors.As(err, &pgErr):
+		return "postgres error, SQLSTATE " + pgErr.SQLState()
+	case errors.Is(err, shared.ErrValidation):
+		return "event failed validation"
+	default:
+		return sanitizeErr(err)
+	}
 }

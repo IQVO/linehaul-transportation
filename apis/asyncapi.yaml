@@ -15,16 +15,18 @@ info:
     description: Events raised by the Departure aggregate.
   - name: load
     description: Events raised by the Load aggregate.
+  - name: sortplan
+    description: Events raised by the SortPlan aggregate.
   - name: consumed
     description: Events this context consumes from node-topology, order-sourcing and shipping-and-tracking.
   description: |-
     Event catalog for the **linehaul-transportation** bounded context of the retail network (logistics tier): the middle mile. It turns lane schedules and the declared cutoffs of vendor nodes into scheduled departures, keeps each departure's remaining capacity, builds loads of packages onto departures and reports when loads depart and arrive (ADR 0001, ADR 0002).
 
-    **Published.** Ten events through a **transactional outbox** (the aggregate rows and the already-encoded events are written in ONE database transaction; an always-on relay drains them to Kafka, at-least-once, the CloudEvents `id` is stored with the outbox row). Seven are integration events on `retailnetwork.linehaul-transportation.events`; DepartureDeparted, DepartureArrived and LoadClosed are analytics-only and go ONLY to `retailnetwork.linehaul-transportation.analytics`. BookingMoved and BookingFailed are the events of gap G14 (contracts-delta E13); `departureKind` and `nodeType` on LoadDeparted and LoadArrived are gap G3 (E3). The types are catalogued in ADR 0004.
+    **Published.** Eleven events through a **transactional outbox** (the aggregate rows and the already-encoded events are written in ONE database transaction; an always-on relay drains them to Kafka, at-least-once, the CloudEvents `id` is stored with the outbox row). Eight are integration events on `retailnetwork.linehaul-transportation.events`; DepartureDeparted, DepartureArrived and LoadClosed are analytics-only and go ONLY to `retailnetwork.linehaul-transportation.analytics`. BookingMoved and BookingFailed are the events of gap G14 (contracts-delta E13); `departureKind` and `nodeType` on LoadDeparted and LoadArrived are gap G3 (E3). The types are catalogued in ADR 0004.
 
     **Consumed.** Thirteen events from three topics, each under its own mandatory consumer group, idempotent on the CloudEvents `id` (inbox), dispatched on the full `type`, decoded tolerantly (ADR 0003).
 
-    **Envelope (mandatory).** CloudEvents 1.0, structured content mode, Kafka header `content-type: application/cloudevents+json; charset=UTF-8`. `specversion`, `id`, `source` (`/retailnetwork/linehaul-transportation`), `type`, `subject` (the aggregate root id), `time`, `datacontenttype` (`application/json`) and `dataschema` (`urn:retailnetwork:linehaul-transportation:<events|analytics>:<EventName>:v1`) are all required. Kafka key = the subject, so one aggregate's events stay ordered on one partition. Type = `com.retailnetwork.logistics.linehaul-transportation.<entity>.<EventName>` with entity `departure` or `load`. A breaking payload change is a new `.v2` type, never a mutation.
+    **Envelope (mandatory).** CloudEvents 1.0, structured content mode, Kafka header `content-type: application/cloudevents+json; charset=UTF-8`. `specversion`, `id`, `source` (`/retailnetwork/linehaul-transportation`), `type`, `subject` (the aggregate root id), `time`, `datacontenttype` (`application/json`) and `dataschema` (`urn:retailnetwork:linehaul-transportation:<events|analytics>:<EventName>:v1`) are all required. Kafka key = the subject, so one aggregate's events stay ordered on one partition. Type = `com.retailnetwork.logistics.linehaul-transportation.<entity>.<EventName>` with entity `departure`, `load` or `sortplan`. A breaking payload change is a new `.v2` type, never a mutation.
 
     **Conventions.** `data` is camelCase; instants are RFC 3339 UTC; ids are strings; optional fields are omitted when absent (never null); arrays are always present.
 servers:
@@ -40,7 +42,7 @@ channels:
   linehaulEvents:
     address: retailnetwork.linehaul-transportation.events
     title: linehaul-transportation integration topic
-    description: This service's integration topic. Written by the outbox relay; key = subject (departureId or loadId). Every message carries the CloudEvents content-type header. Dispatch on the full `type`, ignore unknown types, dedupe on `id`.
+    description: This service's integration topic. Written by the outbox relay; key = subject (departureId, loadId or nodeId:date). Every message carries the CloudEvents content-type header. Dispatch on the full `type`, ignore unknown types, dedupe on `id`.
     messages:
       DepartureScheduled:
         $ref: '#/components/messages/DepartureScheduled'
@@ -56,6 +58,8 @@ channels:
         $ref: '#/components/messages/BookingMoved'
       BookingFailed:
         $ref: '#/components/messages/BookingFailed'
+      SortPlanPublished:
+        $ref: '#/components/messages/SortPlanPublished'
   linehaulAnalytics:
     address: retailnetwork.linehaul-transportation.analytics
     title: linehaul-transportation analytics topic
@@ -112,8 +116,8 @@ operations:
   publishLinehaulEvents:
     action: send
     title: Publish linehaul-transportation integration events
-    summary: Publish the seven integration events through the transactional outbox.
-    description: The service sends DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived, BookingMoved and BookingFailed to `retailnetwork.linehaul-transportation.events`. Consumers route on the full `type`.
+    summary: Publish the eight integration events through the transactional outbox.
+    description: The service sends DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived, BookingMoved, BookingFailed and SortPlanPublished to `retailnetwork.linehaul-transportation.events`. Consumers route on the full `type`.
     tags:
     - name: linehaul-transportation
     channel:
@@ -126,6 +130,7 @@ operations:
     - $ref: '#/channels/linehaulEvents/messages/LoadArrived'
     - $ref: '#/channels/linehaulEvents/messages/BookingMoved'
     - $ref: '#/channels/linehaulEvents/messages/BookingFailed'
+    - $ref: '#/channels/linehaulEvents/messages/SortPlanPublished'
   publishLinehaulAnalytics:
     action: send
     title: Publish linehaul-transportation analytics events
@@ -174,7 +179,7 @@ operations:
     action: receive
     title: Receive the label events that attach tracking numbers to ExpectedVolumeView
     summary: Receive the label events that attach tracking numbers to ExpectedVolumeView.
-    description: 'Reads `LabelIssued` and `LabelVoided` (key and subject: labelRef) under the consumer group read from `SHIPPING_AND_TRACKING_CONSUMER_GROUP`. Dispatch is on the full `type`; every other type is ignored. Both only update ExpectedVolumeView, which decides nothing.'
+    description: 'Reads `LabelIssued` and `LabelVoided` (key and subject: labelRef) under the consumer group read from `SHIPPING_AND_TRACKING_CONSUMER_GROUP`. Dispatch is on the full `type`; every other type is ignored. Both only update local read models (ExpectedVolumeView and the package destinations, ADR 0021), which decide nothing.'
     tags:
     - name: consumed
     channel:
@@ -184,6 +189,37 @@ operations:
     - $ref: '#/channels/shippingAndTrackingEvents/messages/LabelVoided'
 components:
   messages:
+    SortPlanPublished:
+      name: SortPlanPublished
+      title: A sort plan was published or replaced
+      summary: A sort plan was published or replaced.
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished`; stream `events`; subject and key = nodeId:date. Raised by PublishSortPlan (ADR 0021). Carries the whole plan; a higher revision replaces a lower one.'
+      x-no-consumer-reason: No context consumes sort plans yet (ADR 0021).
+      contentType: application/cloudevents+json
+      tags:
+      - name: sortplan
+      payload:
+        $ref: '#/components/schemas/SortPlanPublishedEvent'
+      examples:
+      - name: sortPlanPublished
+        summary: A sort plan was published.
+        payload:
+          specversion: '1.0'
+          id: 6d0c4b1e-2f7a-4d55-9b0e-7a1f3c2d8e90
+          source: /retailnetwork/linehaul-transportation
+          type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished
+          subject: sc-1:2026-10-23
+          time: '2026-10-23T12:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:linehaul-transportation:events:SortPlanPublished:v1
+          data:
+            nodeId: sc-1
+            date: '2026-10-23'
+            revision: 1
+            entries:
+            - destinationStationNodeId: ds-1
+              departureId: dep-5b1c0e7a
+              sortPosition: A-1
     DepartureScheduled:
       name: DepartureScheduled
       title: A departure was scheduled on a lane
@@ -795,7 +831,7 @@ components:
       name: LabelIssued
       title: A shipping label was issued for a package of an assignment
       summary: A shipping label was issued for a package of an assignment.
-      description: 'Consumed. `type` = `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued`. Records the tracking number against the assignment in ExpectedVolumeView. A label for an unknown assignment creates the row (state UNKNOWN). Relied on: `trackingNumber`, `assignmentId`, `packageNo`.'
+      description: 'Consumed. `type` = `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued`. Records the tracking number against the assignment in ExpectedVolumeView. A label for an unknown assignment creates the row (state UNKNOWN). The optional `destinationStationNodeId` is kept per tracking number (ADR 0021). Relied on: `trackingNumber`, `assignmentId`, `packageNo`, `destinationStationNodeId` (optional).'
       contentType: application/cloudevents+json
       tags:
       - name: consumed
@@ -821,6 +857,7 @@ components:
             packageNo: 1
             tier: STANDARD
             carrier: NETWORK
+            destinationStationNodeId: node-ds-07
     LabelVoided:
       name: LabelVoided
       title: A shipping label was voided (gap G18)
@@ -959,6 +996,42 @@ components:
             - capacityPackages
             - bookedPackages
             - remainingPackages
+    SortPlanPublishedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            properties:
+              nodeId:
+                type: string
+              date:
+                type: string
+                format: date
+              revision:
+                type: integer
+                minimum: 1
+              entries:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    destinationStationNodeId:
+                      type: string
+                    departureId:
+                      type: string
+                    sortPosition:
+                      type: string
+                  required:
+                  - destinationStationNodeId
+                  - departureId
+                  - sortPosition
+            required:
+            - nodeId
+            - date
+            - revision
+            - entries
     DepartureCancelledEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'
@@ -1421,6 +1494,9 @@ components:
                 type: string
               assignmentId:
                 type: string
+              destinationStationNodeId:
+                type: string
+                description: Optional (ADR 0021). The delivery station of the package, a node id only, never an address. Absent means unknown.
             required:
             - trackingNumber
             - assignmentId

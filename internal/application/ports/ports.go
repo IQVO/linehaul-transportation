@@ -3,7 +3,7 @@
 // two sentinels of errors.go and the filters of internal/application/repository.
 //
 // Optimistic concurrency: every Save of a versioned aggregate (Departure,
-// LaneSchedule, Load, ExpectedVolume) expects the stored version to be
+// LaneSchedule, Load, ExpectedVolume, SortPlan) expects the stored version to be
 // aggregate.Version()-1; a create (Version() 1) expects that the id is not
 // stored. Any mismatch, including an update of a row that no longer exists, is
 // ErrConcurrentUpdate. The two copies of node-topology facts (NodeView,
@@ -22,6 +22,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
+	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 	"github.com/claudioed/linehaul-transportation/internal/domain/volume"
 )
 
@@ -111,6 +112,26 @@ type VolumeRepository interface {
 	ListFailedByNode(ctx context.Context, nodeID string, limit int) ([]*volume.ExpectedVolume, error)
 	// Save persists the row under the concurrency rule of the package comment.
 	Save(ctx context.Context, v *volume.ExpectedVolume) error
+}
+
+// SortPlanRepository persists SortPlan aggregates keyed by node and date.
+type SortPlanRepository interface {
+	// Get returns the plan of the node for the date, or ErrNotFound.
+	Get(ctx context.Context, nodeID, date string) (*sortplan.Plan, error)
+	// Save persists the plan under the concurrency rule of the package comment.
+	Save(ctx context.Context, p *sortplan.Plan) error
+}
+
+// PackageDestinations is the local copy of the delivery station of each
+// package, keyed by tracking number (ADR 0021). A package without a row has an
+// unknown destination. A single consumer writes it: plain upserts.
+type PackageDestinations interface {
+	// Get returns the station node id of the package, or ErrNotFound.
+	Get(ctx context.Context, trackingNumber string) (string, error)
+	// Save inserts or replaces the station of the package.
+	Save(ctx context.Context, trackingNumber, stationNodeID string) error
+	// Delete forgets the package; an unknown one is not an error.
+	Delete(ctx context.Context, trackingNumber string) error
 }
 
 // ProcessedEvents is the inbox: it claims a CloudEvents id for one consumer.

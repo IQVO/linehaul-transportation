@@ -38,7 +38,7 @@ Topics: `retailnetwork.linehaul-transportation.events` and `retailnetwork.lineha
 | `NodeRegistered`, `NodeOperationalProfileDeclared`, `NodeActivated`, `NodeSuspended`, `NodeRetired` | node-topology, `retailnetwork.node-topology.events` | `node_views` (then pickups re-planned) | `NODE_TOPOLOGY_CONSUMER_GROUP` |
 | `LaneOpened`, `LaneClosed` | node-topology, same topic | `lane_views` | same |
 | `FulfillmentReleasedToNode`, `FulfillmentReassigned`, `FulfillmentLocked`, `FulfillmentCancelled` | order-sourcing, `retailnetwork.order-sourcing.events` | `ExpectedVolume`; `Departure` on lock | `ORDER_SOURCING_CONSUMER_GROUP` |
-| `LabelIssued`, `LabelVoided` | shipping-and-tracking, `retailnetwork.shipping-and-tracking.events` | `ExpectedVolume.trackingNumbers` | `SHIPPING_AND_TRACKING_CONSUMER_GROUP` |
+| `LabelIssued`, `LabelVoided` | shipping-and-tracking, `retailnetwork.shipping-and-tracking.events` | `ExpectedVolume.trackingNumbers`, `package_destinations` (ADR 0021) | `SHIPPING_AND_TRACKING_CONSUMER_GROUP` |
 
 Consumed types carry the producer's tier and context: `com.retailnetwork.logistics.node-topology.{node,lane}.*`, `com.retailnetwork.commerce.order-sourcing.assignment.*`,
 `com.retailnetwork.logistics.shipping-and-tracking.label.*`. Handling: [Use cases](/docs/ddd/use-cases#consumed-events-kafka).

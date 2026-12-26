@@ -45,6 +45,7 @@ import (
 	inboundmcp "github.com/claudioed/linehaul-transportation/internal/adapters/inbound/mcp"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/postgres"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 )
 
@@ -65,7 +66,7 @@ var errNoDatabase = errors.New("DATABASE_URL is required: this context runs on r
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("mcp server exited with error", "error", err)
+		slog.Error("mcp server exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -106,7 +107,7 @@ func bootRetry(ctx context.Context, logger *slog.Logger, what string, fn func() 
 		if err = fn(); err == nil {
 			return nil
 		}
-		logger.Warn(what+" failed; retrying", "attempt", attempt+1, "error", err)
+		logger.Warn(what+" failed; retrying", "attempt", attempt+1, "error", errdesc.Safe(err))
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

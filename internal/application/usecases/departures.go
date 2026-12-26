@@ -23,6 +23,10 @@ type ListDeparturesQuery struct {
 	After *repository.DepartureCursor
 }
 
+// isZeroBound reports an explicit upper bound of 0001-01-01T00:00:00Z. The
+// filter reads a zero instant as "no bound", yet no cutoff is before it.
+func isZeroBound(to *time.Time) bool { return to != nil && to.IsZero() }
+
 // ListDepartures lists departures by origin, destination and cutoff window
 // (ADR 0002 A24).
 func (s *Service) ListDepartures(ctx context.Context, q ListDeparturesQuery) (views.DepartureList, error) {
@@ -38,6 +42,9 @@ func (s *Service) ListDepartures(ctx context.Context, q ListDeparturesQuery) (vi
 	}
 	if q.From != nil && q.To != nil && q.From.After(*q.To) {
 		return views.DepartureList{}, shared.Invalid("from is after to")
+	}
+	if isZeroBound(q.To) {
+		return views.FromDepartures(nil), nil
 	}
 	list, err := s.Departures.List(ctx, f)
 	if err != nil {
@@ -67,6 +74,9 @@ func (s *Service) ListDeparturesPage(ctx context.Context, q ListDeparturesQuery)
 	}
 	if q.To != nil {
 		f.CutoffTo = *q.To
+	}
+	if isZeroBound(q.To) {
+		return views.FromDepartures(nil), nil, nil
 	}
 	list, err := s.Departures.List(ctx, f)
 	if err != nil {

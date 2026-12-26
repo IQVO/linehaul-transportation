@@ -14,6 +14,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
+	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 	"github.com/claudioed/linehaul-transportation/internal/domain/volume"
 )
 
@@ -232,6 +233,51 @@ func (r cVolumes) Save(ctx context.Context, v *volume.ExpectedVolume) error {
 	return r.in.Save(ctx, v)
 }
 
+type cDestinations struct {
+	in ports.PackageDestinations
+	c  *chaos
+}
+
+func (r cDestinations) Get(ctx context.Context, tn string) (string, error) {
+	if err := r.c.hit(); err != nil {
+		return "", err
+	}
+	return r.in.Get(ctx, tn)
+}
+
+func (r cDestinations) Save(ctx context.Context, tn, station string) error {
+	if err := r.c.hit(); err != nil {
+		return err
+	}
+	return r.in.Save(ctx, tn, station)
+}
+
+func (r cDestinations) Delete(ctx context.Context, tn string) error {
+	if err := r.c.hit(); err != nil {
+		return err
+	}
+	return r.in.Delete(ctx, tn)
+}
+
+type cSortPlans struct {
+	in ports.SortPlanRepository
+	c  *chaos
+}
+
+func (r cSortPlans) Get(ctx context.Context, nodeID, date string) (*sortplan.Plan, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.Get(ctx, nodeID, date)
+}
+
+func (r cSortPlans) Save(ctx context.Context, p *sortplan.Plan) error {
+	if err := r.c.hit(); err != nil {
+		return err
+	}
+	return r.in.Save(ctx, p)
+}
+
 type cInbox struct {
 	in ports.ProcessedEvents
 	c  *chaos
@@ -260,6 +306,8 @@ func chaosDeps(c *chaos) func(*usecases.Deps) {
 	return func(d *usecases.Deps) {
 		d.Departures, d.Schedules, d.Loads = cDepartures{d.Departures, c}, cSchedules{d.Schedules, c}, cLoads{d.Loads, c}
 		d.Nodes, d.Lanes, d.Volumes = cNodes{d.Nodes, c}, cLanes{d.Lanes, c}, cVolumes{d.Volumes, c}
+		d.Destinations = cDestinations{d.Destinations, c}
+		d.SortPlans = cSortPlans{d.SortPlans, c}
 		d.Inbox, d.Outbox = cInbox{d.Inbox, c}, cOutbox{d.Outbox, c}
 	}
 }
@@ -309,6 +357,12 @@ func chaosScenarios() []scenario {
 			_, _, err := e.svc.DefineLaneSchedule(e.ctx, usecases.DefineLaneScheduleCommand{LaneID: "lane-1", Slots: []usecases.SlotInput{slotIn("FRIDAY", 5)}})
 			e.must(err)
 		}, func(e *env) error { _, err := e.svc.RetireLaneSchedule(e.ctx, "lane-1"); return err }},
+		{"publish sort plan", sortWorld, func(e *env) error { return publishPlan(e, "dep-1") }},
+		{"replace sort plan", func(e *env) { sortWorld(e); e.must(publishPlan(e, "dep-1")) }, func(e *env) error { return publishPlan(e, "dep-2") }},
+		{"get sort plan", func(e *env) { sortWorld(e); e.must(publishPlan(e, "dep-1")) }, func(e *env) error {
+			_, err := e.svc.GetSortPlan(e.ctx, "n-sc", "2026-10-23")
+			return err
+		}},
 		{"list", two, func(e *env) error { _, err := e.svc.ListDepartures(e.ctx, usecases.ListDeparturesQuery{}); return err }},
 		{"get", two, func(e *env) error { _, err := e.svc.GetDeparture(e.ctx, "dep-1"); return err }},
 		{"change capacity", two, func(e *env) error { _, err := e.svc.ChangeDepartureCapacity(e.ctx, "dep-1", 7); return err }},

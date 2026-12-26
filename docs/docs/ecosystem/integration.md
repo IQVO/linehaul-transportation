@@ -41,7 +41,7 @@ Source: `internal/adapters/inbound/kafka/handlers.go`, `consumer.go`; contract c
 | order-sourcing | `...assignment.FulfillmentReassigned` | `assignmentId`, `toNodeId` | Updates the node |
 | order-sourcing | `...assignment.FulfillmentLocked` | `assignmentId`, `orderId`, `groupNo`, `nodeId`, `pickupDepartureId`, optional `consolidatedInto` | Books capacity (`BookOnLock`); a lock with `consolidatedInto` (a follower of a merged package) books nothing, the carrier's lock books the one package (ADR 0014) |
 | order-sourcing | `...assignment.FulfillmentCancelled` | `assignmentId` | Marks the volume cancelled |
-| shipping-and-tracking | `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued` | `assignmentId`, `trackingNumber` | Adds the tracking number |
+| shipping-and-tracking | `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued` | `assignmentId`, `trackingNumber`, `destinationStationNodeId` (optional) | Keeps the delivery station when named (ADR 0021). Adds the tracking number |
 | shipping-and-tracking | `...label.LabelVoided` | `trackingNumber` | Removes it |
 
 Consumer groups are mandatory settings (`NODE_TOPOLOGY_CONSUMER_GROUP`, `ORDER_SOURCING_CONSUMER_GROUP`, `SHIPPING_AND_TRACKING_CONSUMER_GROUP`). Payload decoding is

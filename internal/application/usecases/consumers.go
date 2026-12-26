@@ -73,6 +73,8 @@ type AssignmentInput struct{ AssignmentID string }
 type LabelIssuedInput struct {
 	AssignmentID   string
 	TrackingNumber string
+	// DestinationStationNodeID is optional: empty means unknown (ADR 0021).
+	DestinationStationNodeID string
 }
 
 // LabelVoidedInput is what LabelVoided tells this context.
@@ -293,33 +295,6 @@ func (s *Service) HandleLocked(ctx context.Context, eventID string, in LockedInp
 			return nil, err
 		}
 		return b.events, s.Volumes.Save(ctx, vol)
-	})
-}
-
-// HandleLabelIssued applies LabelIssued (ADR 0002 A18).
-func (s *Service) HandleLabelIssued(ctx context.Context, eventID string, in LabelIssuedInput) error {
-	return s.consume(ctx, ConsumerShipping, eventID, func(ctx context.Context) ([]shared.Event, error) {
-		vol, err := s.volumeRow(ctx, in.AssignmentID)
-		if err != nil {
-			return nil, err
-		}
-		added, err := vol.AddTracking(in.TrackingNumber)
-		return nil, s.saveIf(ctx, vol, added, err)
-	})
-}
-
-// HandleLabelVoided applies LabelVoided: the tracking number leaves the
-// projection, the booking stays (ADR 0002 A18).
-func (s *Service) HandleLabelVoided(ctx context.Context, eventID string, in LabelVoidedInput) error {
-	return s.consume(ctx, ConsumerShipping, eventID, func(ctx context.Context) ([]shared.Event, error) {
-		vol, err := s.Volumes.FindByTracking(ctx, in.TrackingNumber)
-		if isNotFound(err) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		return nil, s.saveIf(ctx, vol, vol.RemoveTracking(in.TrackingNumber), nil)
 	})
 }
 

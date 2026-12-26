@@ -86,6 +86,10 @@ and the nodes and lanes belong to other contexts.
 ```mermaid
 erDiagram
     direction LR
+    package_destinations {
+        TEXT tracking_number PK
+        TEXT station_node_id
+    }
     node_views {
         TEXT id PK
         TEXT type "node type"
@@ -158,4 +162,5 @@ Source: `0001_linehaul_schema.up.sql` (`outbox_events`, `processed_events`, `ide
 | `loads`, `load_packages` | **Load** | Capacity, nodes and kind are snapshots of the departure |
 | `expected_volumes` | **ExpectedVolume** | One row per fulfillment assignment |
 | `node_views`, `lane_views` | read models | Fed by node-topology events |
+| `package_destinations` | read model | Delivery station per tracking number, fed by `LabelIssued` / `LabelVoided` (ADR 0021) |
 | `outbox_events`, `processed_events`, `idempotency_keys` | infrastructure | Outbox, inbox, REST replay store |

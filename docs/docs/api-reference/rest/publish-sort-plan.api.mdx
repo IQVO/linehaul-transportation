@@ -1,0 +1,70 @@
+---
+id: publish-sort-plan
+title: "Publish or replace the sort plan of a sortation center for a date (PublishSortPlan)"
+description: "Replaces the whole plan (201 on creation, 200 afterwards) and publishes SortPlanPublished. The same entries again change nothing and publish nothing. An empty entries array clears the plan. The node must be a SORTATION_CENTER (node-not-sortation-center). Every departure must leave that node (departure-not-at-node), be SCHEDULED (departure-closed), be LINEHAUL or AIR and depart on the date in the node's time zone (validation-failed). A station appears once (validation-failed). Departures can be cancelled later, so republish then; GET shows the state of each."
+sidebar_label: "Publish or replace the sort plan of a sortation center for a date (PublishSortPlan)"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "put api-method"
+info_path: docs/api-reference/rest/linehaul-transportation-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Publish or replace the sort plan of a sortation center for a date (PublishSortPlan)"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"put"}
+  path={"/sort-plans/{nodeId}/{date}"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Replaces the whole plan (201 on creation, 200 afterwards) and publishes SortPlanPublished. The same entries again change nothing and publish nothing. An empty entries array clears the plan. The node must be a SORTATION_CENTER (node-not-sortation-center). Every departure must leave that node (departure-not-at-node), be SCHEDULED (departure-closed), be LINEHAUL or AIR and depart on the date in the node's time zone (validation-failed). A station appears once (validation-failed). Departures can be cancelled later, so republish then; GET shows the state of each.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./publish-sort-plan.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./publish-sort-plan.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./publish-sort-plan.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

@@ -7,7 +7,7 @@ description: "Metrics, traces, logs, exporter settings and the dashboards and al
 
 # Observability
 
-Linehaul Transportation follows the fleet observability standard ([ADR 0010](/docs/adr/0010-fleet-observability-standard)): the pod pushes OTLP/gRPC
+Linehaul Transportation follows the fleet observability standard ([ADR 0010](/docs/adr/0010-fleet-observability-standard), [ADR 0020](/docs/adr/0020-fleet-observability-standard-v2)): the pod pushes OTLP/gRPC
 to the OpenTelemetry Collector, which feeds Jaeger (traces) and Prometheus (metrics); logs are JSON lines on the container output, shipped by
 Alloy to Loki. All three binaries (`cmd/api`, `cmd/mcp`, `cmd/a2a`) bring telemetry up before the router is built and flush it last.
 Export never blocks: an unreachable collector costs telemetry, never availability (`internal/adapters/outbound/telemetry/telemetry.go`).
@@ -32,7 +32,7 @@ Source: `internal/adapters/outbound/telemetry/load_metrics.go`, `internal/adapte
 | Instrument | Type | Unit | Attributes | Emitted by | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `linehaul.loads.dispatched` | counter (int64) | `{load}` | `outcome` (`dispatched` or `rejected`); `reason` (a problem slug such as `illegal-transition` or `not-found`) only when `outcome=rejected` | `cmd/api` (meter scope `github.com/claudioed/linehaul-transportation`) | Every `DispatchLoad` attempt. A falling `dispatched` share with rising `illegal-transition` means operators try to dispatch loads that were never closed; rising `internal-error` means the service is failing. Prometheus name: `linehaul_loads_dispatched_total`. |
-| `http.server.request.duration` | histogram (float64) | `s` | `http.method`, `http.scheme`, `http.route` (the chi pattern, when matched) | all three binaries (`otelchimetric.NewServerRequestDuration`) | Duration of every HTTP request, including `/healthz`. Prometheus: `http_server_request_duration_seconds_*`. |
+| `http.server.request.duration` | histogram (float64) | `s` | `http.method`, `http.scheme`, `http.route` (the chi pattern, when matched) | all three binaries (`otelchimetric.NewServerRequestDuration`) | Duration of every HTTP request except `/healthz` and `/readyz`. Prometheus: `http_server_request_duration_seconds_*`. |
 | Go runtime metrics | gauges and counters | various | none | all three binaries (`runtime.Start`) | Goroutines, heap and GC from the OpenTelemetry Go runtime instrumentation. |
 
 There is no metric for the outbox backlog, consumer lag or the horizon roll: those are read from Postgres (`outbox_events`) and the logs (see
@@ -47,12 +47,15 @@ There is no metric for the outbox backlog, consumer lag or the horizon roll: tho
 - **Consumer spans**: each consumed message runs in a `CONSUMER` span named `<topic> process` with `messaging.system=kafka`,
   `messaging.destination.name=<topic>` and `messaging.operation.name=process`, parented to the producer's `traceparent` header; a message without
   one starts a new trace. A handler error is recorded on the span (`internal/adapters/inbound/kafka/tracing.go`).
-- There are no spans around Postgres calls or the relay publish.
+- **Producer spans**: the outbox relay and every dead-letter publish open a `<topic> publish` span per message, parented to the stored (or failed consume) span, and send its `traceparent`.
+- **Postgres spans**: `otelpgx` adds a child span per statement (statement text, never argument values) and records pool statistics.
+- **Agent spans**: one `mcp.tool <name>` span per tool call and one `a2a.skill <name>` span per message; an unadvertised name reports as `unknown`.
+- Decode failures of consumed events are described without quoting the payload.
 
 ## Logs
 
-JSON via `log/slog` (`cmd/api` on stderr, `cmd/mcp` and `cmd/a2a` on stdout), level from `LOG_LEVEL`. Every record written with a request or message context carries
-`trace_id` and `span_id` (`telemetry.WithTraceContext`). The HTTP middleware (`internal/adapters/inbound/requestlog`) writes one `http request` line per
+JSON via `log/slog` (all three binaries on stdout), level from `LOG_LEVEL`. Every record written with a request or message context carries
+`trace_id` and `span_id` (`telemetry.WithTraceContext`). The HTTP middleware (`internal/adapters/httpobs`) writes one `http request` line per
 request with these fields, skipping `/healthz` and `/readyz`:
 
 | Field | Meaning |

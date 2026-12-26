@@ -52,6 +52,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/postgres"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/postgres/pgtx"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 )
@@ -65,7 +66,7 @@ const workerDrainTimeout = 10 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -153,7 +154,8 @@ func buildApp(pool *pgxpool.Pool, cfg config, logger *slog.Logger, metrics ports
 	service := usecases.New(usecases.Deps{
 		UoW: postgres.NewUnitOfWork(pool), Departures: postgres.NewDepartureRepo(pool), Schedules: postgres.NewScheduleRepo(pool),
 		Loads: postgres.NewLoadRepo(pool), Nodes: postgres.NewNodeViewRepo(pool), Lanes: postgres.NewLaneViewRepo(pool),
-		Volumes: postgres.NewVolumeRepo(pool), Inbox: postgres.NewProcessedEventRepo(pool),
+		Volumes: postgres.NewVolumeRepo(pool), Destinations: postgres.NewPackageDestinationRepo(pool),
+		SortPlans: postgres.NewSortPlanRepo(pool), Inbox: postgres.NewProcessedEventRepo(pool),
 		Outbox: postgres.NewEventOutbox(outboxRepo, wire.Encoder{NewID: uuid.NewString}),
 		Clock:  clock.System{}, IDs: ids.UUID{}, PackagesPerOrder: cfg.packagesPerOrder, Logger: logger, Metrics: metrics,
 	})
