@@ -52,6 +52,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/postgres"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/postgres/pgtx"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 )
@@ -65,7 +66,7 @@ const workerDrainTimeout = 10 * time.Second
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }

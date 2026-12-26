@@ -12,6 +12,7 @@ import (
 	"time"
 
 	inboundhttp "github.com/claudioed/linehaul-transportation/internal/adapters/inbound/http"
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
 )
 
 // worker is one background loop (the outbox relay, the horizon roll, a
@@ -46,7 +47,7 @@ func startWorkers(parent context.Context, ws []worker, logger *slog.Logger) (<-c
 			defer wg.Done()
 			err := w.run(ctx)
 			if ctx.Err() == nil {
-				logger.Error("worker stopped on its own", "worker", w.name, "error", err)
+				logger.Error("worker stopped on its own", "worker", w.name, "error", errdesc.Safe(err))
 			}
 			exits <- workerExit{name: w.name, err: err}
 		}()

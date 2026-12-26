@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 )
 
@@ -21,7 +22,7 @@ func sanitizeErr(err error) string {
 	if err == nil {
 		return ""
 	}
-	return sanitizeLog(err.Error())
+	return sanitizeLog(errdesc.Safe(err))
 }
 
 // errText is what a log line, a span or a dead-letter header may say about
