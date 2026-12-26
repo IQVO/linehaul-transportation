@@ -693,7 +693,7 @@ subscriptions:
       capability: departure.expected-volume
       process: expected-volume-tracking
       useCases: [Service]   # method HandleLabelIssued
-      purpose: "Attach the issued tracking number to the assignment expected volume."
+      purpose: "Attach the issued tracking number to the assignment expected volume and keep the delivery station of the package."
   - id: consume-shipping-and-tracking-label-voided
     operation:
       asset: shipping-and-tracking/asyncapi

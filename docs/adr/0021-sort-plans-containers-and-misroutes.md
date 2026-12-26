@@ -1,0 +1,38 @@
+# ADR 0021: sort plans, containers and misroutes
+
+## Status
+
+Accepted (2026-12-25). Decisions 2 and 6 are built with this ADR; decisions 3, 4, 5 and 7 arrive in later changes.
+
+## Context
+
+The network has SORTATION_CENTER nodes and loads that pass through them, but nothing says which departure serves which
+delivery station, packages cannot be grouped, and a package sorted the wrong way is not detected. `LabelIssued` may name the
+delivery station as `destinationStationNodeId` (shipping-and-tracking ADR 0019); until now this context ignored it.
+
+## Decision
+
+1. Sort-centre operations live in this context: loads at sort nodes are already its own.
+2. The delivery station is copied from `LabelIssued` into the read model `package_destinations` (port
+   `ports.PackageDestinations`, migration `0005_package_destinations`), keyed by tracking number. It is written when the field
+   is present and is a valid node id, and deleted on `LabelVoided`. An absent or invalid value stores nothing and the label is
+   processed as before: the destination is **unknown**, and an unknown destination is accepted and never checked. There is no
+   backfill.
+3. A sort plan per sort node and local date maps each station to one departure and a sort position. It is replaced whole.
+4. A container (BAG, CAGE, PALLET) has one destination station, is closed with a manifest and loaded whole onto a load, all
+   packages or none. It is internal: `LoadDeparted` and `LoadArrived` keep the flat package list.
+5. A misroute is refused with 409 `package-misrouted` and recorded: the first OUTCOME problem type, which will amend ADR 0015
+   decision 6. Direct package scans on loads and scans into containers are both checked, only where a plan exists.
+6. Without a sort plan every behaviour is as before.
+7. New events `SortPlanPublished`, `ContainerClosed`, `ContainerLoaded` (analytics) and `PackageMisrouted`; the catalogue of
+   ADR 0004 gains each one in the change that publishes it.
+
+## Consequences
+
+- Destinations are known only for labels consumed after this is deployed, and only where shipping-and-tracking knows the
+  station (never on a return label).
+- Sort plans will have to be republished when a departure is cancelled.
+- A container is re-sorted package by package at the next sort centre; cross-docking a whole container and containers with
+  several stations are not in the first version.
+- The service will not verify that a package is physically at the node.
+- No personal data: node ids and tracking numbers only.

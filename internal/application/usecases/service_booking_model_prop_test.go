@@ -102,7 +102,7 @@ func newLsHarness(t *rapid.T, cov *modelCoverage) *lsHarness {
 	h := &lsHarness{ctx: context.Background(), store: store, clock: memory.NewClock(t0), cov: cov, deps: map[departure.ID]*lsDep{}, vols: map[string]*lsVol{}}
 	h.svc = usecases.New(usecases.Deps{
 		UoW: store.UnitOfWork(), Departures: store.Departures(), Schedules: store.Schedules(), Loads: store.Loads(),
-		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Inbox: store.Inbox(), Outbox: store.Outbox(),
+		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), Inbox: store.Inbox(), Outbox: store.Outbox(),
 		Clock: h.clock, IDs: &memory.SequentialIDs{},
 	})
 	for _, f := range lsFixture {

@@ -65,7 +65,7 @@ var mcpAllowedPortsRefs = map[string]bool{"ErrNotFound": true}
 // cmd/mcp's composite literal must not set.
 var mcpForbiddenDepsFields = map[string]bool{
 	"UoW": true, "Schedules": true, "Loads": true, "Nodes": true, "Lanes": true,
-	"Volumes": true, "Inbox": true, "Outbox": true,
+	"Volumes": true, "Destinations": true, "Inbox": true, "Outbox": true,
 }
 
 // mcpImportViolations returns one finding per forbidden import of one source.

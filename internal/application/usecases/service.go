@@ -28,10 +28,12 @@ type Deps struct {
 	Nodes      ports.NodeViewRepository
 	Lanes      ports.LaneViewRepository
 	Volumes    ports.VolumeRepository
-	Inbox      ports.ProcessedEvents
-	Outbox     ports.EventOutbox
-	Clock      ports.Clock
-	IDs        ports.IDGenerator
+	// Destinations is the delivery station of each package (ADR 0021).
+	Destinations ports.PackageDestinations
+	Inbox        ports.ProcessedEvents
+	Outbox       ports.EventOutbox
+	Clock        ports.Clock
+	IDs          ports.IDGenerator
 	// PackagesPerOrder converts the order cap of a pickup into packages (ADR
 	// 0002 A9). Zero means 1.
 	PackagesPerOrder int

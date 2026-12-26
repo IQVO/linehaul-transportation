@@ -72,3 +72,11 @@ The "Published to consumers" paragraph above omits that delivery-promise also re
 to 103). They feed its measured-transit read model (`OnLoadDeparted`, `OnLoadArrived`), and its handlers for `BookingMoved` and
 `BookingFailed` flag the assignment's promise AT_RISK (`OnBookingMoved`, `OnBookingFailed` in
 `internal/application/usecases/projections_transport.go`). The per-event readers are in `docs/docs/ddd/domain-events.md`.
+
+## Addendum 2026-12-25: package destinations (ADR 0021)
+
+| Read model | Fields | Fed by |
+| --- | --- | --- |
+| **PackageDestination** (`package_destinations`) | `trackingNumber, stationNodeId` | `LabelIssued` (optional `destinationStationNodeId`), removed by `LabelVoided` |
+
+It is not an aggregate. A package without a row has an unknown destination ([ADR 0021](0021-sort-plans-containers-and-misroutes.md)).

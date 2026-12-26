@@ -174,7 +174,7 @@ operations:
     action: receive
     title: Receive the label events that attach tracking numbers to ExpectedVolumeView
     summary: Receive the label events that attach tracking numbers to ExpectedVolumeView.
-    description: 'Reads `LabelIssued` and `LabelVoided` (key and subject: labelRef) under the consumer group read from `SHIPPING_AND_TRACKING_CONSUMER_GROUP`. Dispatch is on the full `type`; every other type is ignored. Both only update ExpectedVolumeView, which decides nothing.'
+    description: 'Reads `LabelIssued` and `LabelVoided` (key and subject: labelRef) under the consumer group read from `SHIPPING_AND_TRACKING_CONSUMER_GROUP`. Dispatch is on the full `type`; every other type is ignored. Both only update local read models (ExpectedVolumeView and the package destinations, ADR 0021), which decide nothing.'
     tags:
     - name: consumed
     channel:
@@ -795,7 +795,7 @@ components:
       name: LabelIssued
       title: A shipping label was issued for a package of an assignment
       summary: A shipping label was issued for a package of an assignment.
-      description: 'Consumed. `type` = `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued`. Records the tracking number against the assignment in ExpectedVolumeView. A label for an unknown assignment creates the row (state UNKNOWN). Relied on: `trackingNumber`, `assignmentId`, `packageNo`.'
+      description: 'Consumed. `type` = `com.retailnetwork.logistics.shipping-and-tracking.label.LabelIssued`. Records the tracking number against the assignment in ExpectedVolumeView. A label for an unknown assignment creates the row (state UNKNOWN). The optional `destinationStationNodeId` is kept per tracking number (ADR 0021). Relied on: `trackingNumber`, `assignmentId`, `packageNo`, `destinationStationNodeId` (optional).'
       contentType: application/cloudevents+json
       tags:
       - name: consumed
@@ -821,6 +821,7 @@ components:
             packageNo: 1
             tier: STANDARD
             carrier: NETWORK
+            destinationStationNodeId: node-ds-07
     LabelVoided:
       name: LabelVoided
       title: A shipping label was voided (gap G18)
@@ -1421,6 +1422,9 @@ components:
                 type: string
               assignmentId:
                 type: string
+              destinationStationNodeId:
+                type: string
+                description: Optional (ADR 0021). The delivery station of the package, a node id only, never an address. Absent means unknown.
             required:
             - trackingNumber
             - assignmentId

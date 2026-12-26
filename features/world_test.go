@@ -56,7 +56,7 @@ func (w *world) reset() {
 	w.store, w.clock = s, memory.NewClock(bddNow)
 	w.svc = usecases.New(usecases.Deps{
 		UoW: s.UnitOfWork(), Departures: s.Departures(), Schedules: s.Schedules(), Loads: s.Loads(), Nodes: s.Nodes(), Lanes: s.Lanes(),
-		Volumes: s.Volumes(), Inbox: s.Inbox(), Outbox: s.Outbox(), Clock: w.clock, IDs: &memory.SequentialIDs{},
+		Volumes: s.Volumes(), Destinations: s.Destinations(), Inbox: s.Inbox(), Outbox: s.Outbox(), Clock: w.clock, IDs: &memory.SequentialIDs{},
 	})
 	w.lanes, w.departures, w.loads = map[string]network.LaneView{}, map[string]string{}, map[string]string{}
 	w.eventSeq, w.lastErr, w.errInspected, w.outboxBefore, w.scheduled = 0, nil, true, 0, 0

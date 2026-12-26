@@ -59,7 +59,7 @@ func newDBAPIWith(t *testing.T, tweak func(*usecases.Deps)) dbAPI {
 	deps := usecases.Deps{
 		UoW: postgres.NewUnitOfWork(pool), Departures: postgres.NewDepartureRepo(pool), Schedules: postgres.NewScheduleRepo(pool),
 		Loads: postgres.NewLoadRepo(pool), Nodes: postgres.NewNodeViewRepo(pool), Lanes: postgres.NewLaneViewRepo(pool),
-		Volumes: postgres.NewVolumeRepo(pool), Inbox: postgres.NewProcessedEventRepo(pool),
+		Volumes: postgres.NewVolumeRepo(pool), Destinations: postgres.NewPackageDestinationRepo(pool), Inbox: postgres.NewProcessedEventRepo(pool),
 		Outbox: postgres.NewEventOutbox(postgres.NewOutboxRepo(pool), wire.Encoder{NewID: uuid.NewString}),
 		Clock:  clock.System{}, IDs: ids.UUID{},
 	}
