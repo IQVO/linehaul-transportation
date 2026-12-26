@@ -17,6 +17,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
+	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 )
 
 // bddNow is Friday 2026-10-23 12:00 UTC, 09:00 at the nodes (Sao Paulo, UTC-3).
@@ -56,7 +57,7 @@ func (w *world) reset() {
 	w.store, w.clock = s, memory.NewClock(bddNow)
 	w.svc = usecases.New(usecases.Deps{
 		UoW: s.UnitOfWork(), Departures: s.Departures(), Schedules: s.Schedules(), Loads: s.Loads(), Nodes: s.Nodes(), Lanes: s.Lanes(),
-		Volumes: s.Volumes(), Destinations: s.Destinations(), Inbox: s.Inbox(), Outbox: s.Outbox(), Clock: w.clock, IDs: &memory.SequentialIDs{},
+		Volumes: s.Volumes(), Destinations: s.Destinations(), SortPlans: s.SortPlans(), Inbox: s.Inbox(), Outbox: s.Outbox(), Clock: w.clock, IDs: &memory.SequentialIDs{},
 	})
 	w.lanes, w.departures, w.loads = map[string]network.LaneView{}, map[string]string{}, map[string]string{}
 	w.eventSeq, w.lastErr, w.errInspected, w.outboxBefore, w.scheduled = 0, nil, true, 0, 0
@@ -161,4 +162,7 @@ var slugs = map[string]error{
 	"package-already-loaded":  load.ErrPackageAlreadyLoaded,
 	"load-over-capacity":      load.ErrLoadOverCapacity,
 	"load-already-exists":     load.ErrLoadAlreadyExists,
+
+	"node-not-sortation-center": sortplan.ErrNotSortationCenter,
+	"departure-not-at-node":     sortplan.ErrDepartureNotAtNode,
 }

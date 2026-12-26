@@ -25,6 +25,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
+	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 	"github.com/claudioed/linehaul-transportation/internal/domain/volume"
 )
 
@@ -47,6 +48,7 @@ type state struct {
 	outbox     []shared.Event
 	// destinations is tracking number -> delivery station node id.
 	destinations map[string]string
+	sortPlans    map[sortPlanKey]sortplan.Snapshot
 }
 
 func newState() state {
@@ -54,7 +56,7 @@ func newState() state {
 		departures: map[departure.ID]departure.Snapshot{}, schedules: map[string]schedule.Snapshot{},
 		loads: map[load.ID]load.Snapshot{}, nodes: map[string]network.NodeView{}, lanes: map[string]network.LaneView{},
 		volumes: map[string]volume.Snapshot{}, processed: map[string]time.Time{},
-		destinations: map[string]string{},
+		destinations: map[string]string{}, sortPlans: map[sortPlanKey]sortplan.Snapshot{},
 	}
 }
 
@@ -75,6 +77,7 @@ func (s *Store) capture() state {
 		departures: cloneMap(d.departures), schedules: cloneMap(d.schedules), loads: cloneMap(d.loads),
 		nodes: cloneMap(d.nodes), lanes: cloneMap(d.lanes), volumes: cloneMap(d.volumes), processed: cloneMap(d.processed),
 		destinations: cloneMap(d.destinations),
+		sortPlans:    cloneMap(d.sortPlans),
 		outbox:       append([]shared.Event(nil), d.outbox...),
 	}
 }
@@ -115,6 +118,9 @@ func (s *Store) Destinations() *PackageDestinationRepository {
 	return &PackageDestinationRepository{s}
 }
 
+// SortPlans returns the SortPlanRepository double.
+func (s *Store) SortPlans() *SortPlanRepository { return &SortPlanRepository{s} }
+
 // Inbox returns the ProcessedEvents double.
 func (s *Store) Inbox() *Inbox { return &Inbox{s} }
 
@@ -126,7 +132,7 @@ func (s *Store) UnitOfWork() *UnitOfWork { return &UnitOfWork{s} }
 
 // Counts is how many rows each table of the store holds.
 type Counts struct {
-	Departures, Schedules, Loads, Nodes, Lanes, Volumes, Processed, OutboxEvents int
+	Departures, Schedules, Loads, Nodes, Lanes, Volumes, SortPlans, Processed, OutboxEvents int
 	// VersionSum is the sum of every aggregate version: any saved change moves it.
 	VersionSum int64
 }
@@ -151,7 +157,11 @@ func (s *Store) Counts() Counts {
 	for _, x := range d.volumes {
 		versions += x.Version
 	}
+	for _, x := range d.sortPlans {
+		versions += x.Revision
+	}
 	return Counts{
+		SortPlans:  len(d.sortPlans),
 		Departures: len(d.departures), Schedules: len(d.schedules), Loads: len(d.loads), Nodes: len(d.nodes), Lanes: len(d.lanes),
 		Volumes: len(d.volumes), Processed: len(d.processed), OutboxEvents: len(d.outbox), VersionSum: versions,
 	}

@@ -110,6 +110,8 @@ dedupe of migration 0002 and `load_packages`, which `LoadRepo.Save` rewrites fro
 | `departure-full` | RETRYABLE | 409 | `Departure.Book` (`departure.go` 116-117), reached by `AddPackage` on a LINEHAUL or AIR load (`loads.go` 85-89) and by the rebook of `CancelDeparture` (`booking.go` 114); the capacity is raised by `PUT /departures/{id}/capacity` (`ChangeCapacity` 150-157) and bookings are released by cancellations |
 | `departure-closed` | RETRYABLE | 409 | `Departure.Book` 113-114 mixes two sources: the clock past `cutoffAt` on the departure of the request (irreversible, `AddPackage`) and, in `CancelDeparture`, the DEPARTURE PICKED BY `next` for a rebook (`booking.go` 104-117), which another request can cancel or close between the list and the read. One slug, one class: the second source can pass on a retry (J6) |
 | `package-already-loaded` | RETRYABLE | 409 | `Load.AddPackage` 132-133 over `FindActiveByTracking` (`loads.go` 75) and the partial unique index `load_packages_active_tracking_key ... WHERE active` (`0001` line 72; `active` is OPEN or CLOSED, `load.go` 184, `load_repository.go` 110): dispatching the other load frees the tracking number, so the same request passes afterwards (J7, `TestPackageAlreadyLoadedIsReleasedWhenTheOtherLoadDeparts`) |
+| `node-not-sortation-center` | RETRYABLE | 422 | added by ADR 0021: the node type is a node-topology fact delivered by a consumer. Answered only by the unkeyed `PUT /sort-plans/{nodeId}/{date}` |
+| `departure-not-at-node` | RETRYABLE | 422 | added by ADR 0021, same unkeyed route: when unsure RETRYABLE |
 | `lane-closed` | RETRYABLE | 409 | `Departure.Schedule` 77-78 over the lane view's `Open` (`generate.go` 136): a lane reopens. No keyed route reaches it today (only the horizon roll does); it is classed because the catalogue maps it and the writer would mark it (J8) |
 
 Problems the capture never holds (not catalogue entries, never stored): `idempotency-key-required` and `idempotency-key-invalid`
@@ -163,3 +165,6 @@ the unkeyed `GET /departures`. 14 distinct slugs in 14 catalogue entries: 7 FINA
   savepoint; the typed refusals are answered correctly and rolled back, and no retry runs on the aborted unit.
   (3) `CLAUDE.md` and the REST rule said "all nine state-changing routes"; there are eight keyed POSTs and one unkeyed PUT (the REST
   rule is corrected here, `CLAUDE.md` is not edited).
+
+Added by ADR 0021 (2026-12-26): `node-not-sortation-center` and `departure-not-at-node` (the table above has 16 entries; the counts
+in the text above describe the catalogue at the time of this decision).

@@ -36,7 +36,7 @@ type Event interface {
 	// EventName is the PascalCase event name, e.g. "DepartureScheduled".
 	EventName() string
 	// Entity is the lowercase, separator-free aggregate segment of the
-	// CloudEvents type: departure or load.
+	// CloudEvents type: departure, load or sortplan.
 	Entity() string
 	// SubjectID is the CloudEvents subject and the Kafka key.
 	SubjectID() string

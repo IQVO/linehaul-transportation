@@ -1,0 +1,1 @@
+{"parameters":[{"name":"nodeId","in":"path","required":true,"description":"Sortation center node id (owned by node-topology).","schema":{"type":"string"}},{"name":"date","in":"path","required":true,"description":"Local date at the node.","schema":{"type":"string","format":"date"}}]}

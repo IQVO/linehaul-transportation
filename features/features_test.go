@@ -41,4 +41,5 @@ func initializeScenario(sc *godog.ScenarioContext) {
 	registerAssignmentSteps(sc, w)
 	registerOutcomeSteps(sc, w)
 	registerRulesSteps(sc, w)
+	registerSortPlanSteps(sc, w)
 }

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (2026-12-25). Decisions 2 and 6 are built with this ADR; decisions 3, 4, 5 and 7 arrive in later changes.
+Accepted (2026-12-25). Decisions 2 and 6 are built with this ADR; decision 3 and the `SortPlanPublished` part of decision 7 (migration
+`0006_sort_plans`) followed; decisions 4, 5 and the rest of 7 arrive in later changes.
 
 ## Context
 
