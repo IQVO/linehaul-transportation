@@ -20,6 +20,7 @@ handlers in `handlers.go`, wired in `cmd/api/main.go`):
 - `POST /loads/{loadId}/packages` -> `AddPackage` (body `{"trackingNumber"}`)
 - `POST /loads/{loadId}/closures` -> `CloseLoad`, `POST /loads/{loadId}/dispatches` -> `DispatchLoad`, `POST /loads/{loadId}/receipts` -> `ReceiveLoad`
 - `PUT /sort-plans/{nodeId}/{date}` -> `PublishSortPlan` (201 created, 200 replaced; idempotent, unkeyed), `GET` -> `GetSortPlan` (ADR 0021)
+- `POST /containers` -> `OpenContainer` (201), `GET /containers/{containerId}` -> `GetContainer`, `POST /containers/{containerId}/packages` -> `AddPackageToContainer`, `POST /containers/{containerId}/closures` -> `CloseContainer` (ADR 0021)
 - `GET /healthz` (liveness), `GET /readyz` (readiness): not business operations.
 
 ## Conventions

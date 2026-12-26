@@ -124,6 +124,40 @@ const sidebar: SidebarsConfig = {
         },
       ],
     },
+    {
+      type: "category",
+      label: "Containers",
+      link: {
+        type: "doc",
+        id: "api-reference/rest/containers",
+      },
+      items: [
+        {
+          type: "doc",
+          id: "api-reference/rest/open-container",
+          label: "Open a container for a delivery station (OpenContainer)",
+          className: "api-method post",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/get-container",
+          label: "Get a container and its manifest",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/add-package-to-container",
+          label: "Scan a package into an open container (AddPackageToContainer)",
+          className: "api-method post",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/close-container",
+          label: "Close a container with its manifest (CloseContainer)",
+          className: "api-method post",
+        },
+      ],
+    },
   ],
 };
 

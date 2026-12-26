@@ -7,7 +7,7 @@ paths:
 
 # Cross-service integration events (Kafka)
 
-linehaul-transportation PUBLISHES eleven events (eight integration events to `retailnetwork.linehaul-transportation.events`, three analytics-only
+linehaul-transportation PUBLISHES twelve events (nine integration events to `retailnetwork.linehaul-transportation.events`, three analytics-only
 events to `retailnetwork.linehaul-transportation.analytics`) and CONSUMES thirteen event types from three producers (ADR 0003, ADR 0007).
 Never produce or consume a `warehouse.*` topic.
 
@@ -46,6 +46,7 @@ Every Kafka message this service produces is a CloudEvents 1.0 event in structur
 | `departure.BookingMoved` | events | toDepartureId |
 | `departure.BookingFailed` | events | departureId |
 | `sortplan.SortPlanPublished` | events | nodeId:date |
+| `container.ContainerClosed` | events | containerId |
 | `load.LoadDeparted` | events | loadId |
 | `load.LoadArrived` | events | loadId |
 | `departure.DepartureDeparted` | analytics | departureId |

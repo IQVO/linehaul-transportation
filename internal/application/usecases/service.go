@@ -32,10 +32,12 @@ type Deps struct {
 	Destinations ports.PackageDestinations
 	// SortPlans holds the sort plan of each sortation center and date.
 	SortPlans ports.SortPlanRepository
-	Inbox     ports.ProcessedEvents
-	Outbox    ports.EventOutbox
-	Clock     ports.Clock
-	IDs       ports.IDGenerator
+	// Containers holds the containers built at sortation centers.
+	Containers ports.ContainerRepository
+	Inbox      ports.ProcessedEvents
+	Outbox     ports.EventOutbox
+	Clock      ports.Clock
+	IDs        ports.IDGenerator
 	// PackagesPerOrder converts the order cap of a pickup into packages (ADR
 	// 0002 A9). Zero means 1.
 	PackagesPerOrder int

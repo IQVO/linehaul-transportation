@@ -24,6 +24,7 @@ type Fixture struct {
 	// Destinations is the package_destinations read model.
 	Destinations ports.PackageDestinations
 	SortPlans    ports.SortPlanRepository
+	Containers   ports.ContainerRepository
 	Inbox        ports.ProcessedEvents
 	Outbox       ports.EventOutbox
 	UoW          ports.UnitOfWork
@@ -54,6 +55,7 @@ func Run(t *testing.T, factory Factory) {
 		{"ExpectedVolume", volumeCases},
 		{"PackageDestinations", destinationCases},
 		{"SortPlan", sortPlanCases},
+		{"Container", containerCases},
 		{"Inbox", inboxCases},
 		{"UnitOfWork", unitOfWorkCases},
 	}

@@ -3,7 +3,8 @@
 // two sentinels of errors.go and the filters of internal/application/repository.
 //
 // Optimistic concurrency: every Save of a versioned aggregate (Departure,
-// LaneSchedule, Load, ExpectedVolume, SortPlan) expects the stored version to be
+// LaneSchedule, Load, ExpectedVolume, SortPlan,
+// Container) expects the stored version to be
 // aggregate.Version()-1; a create (Version() 1) expects that the id is not
 // stored. Any mismatch, including an update of a row that no longer exists, is
 // ErrConcurrentUpdate. The two copies of node-topology facts (NodeView,
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/repository"
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
@@ -122,6 +124,19 @@ type SortPlanRepository interface {
 	Save(ctx context.Context, p *sortplan.Plan) error
 }
 
+// ContainerRepository persists Container aggregates (ADR 0021).
+type ContainerRepository interface {
+	// Get returns the container, or ErrNotFound.
+	Get(ctx context.Context, id container.ID) (*container.Container, error)
+	// FindActiveByTracking returns the id of the OPEN or CLOSED container that
+	// holds the tracking number, or ErrNotFound.
+	FindActiveByTracking(ctx context.Context, trackingNumber string) (container.ID, error)
+	// Save persists the container under the concurrency rule of the package
+	// comment. Saving a container whose tracking number is in another OPEN or
+	// CLOSED container is container.ErrPackageAlreadyContained (unique index).
+	Save(ctx context.Context, c *container.Container) error
+}
+
 // PackageDestinations is the local copy of the delivery station of each
 // package, keyed by tracking number (ADR 0021). A package without a row has an
 // unknown destination. A single consumer writes it: plain upserts.
@@ -170,7 +185,8 @@ type Clock interface {
 	Now() time.Time
 }
 
-// IDGenerator mints the opaque ids of new loads.
+// IDGenerator mints the opaque ids of new loads and containers.
 type IDGenerator interface {
 	NewLoadID() load.ID
+	NewContainerID() container.ID
 }

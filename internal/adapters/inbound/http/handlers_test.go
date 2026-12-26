@@ -33,7 +33,7 @@ func newFixture(t *testing.T) *fixture {
 	store := memory.NewStore()
 	svc := usecases.New(usecases.Deps{
 		UoW: store.UnitOfWork(), Departures: store.Departures(), Schedules: store.Schedules(), Loads: store.Loads(),
-		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), SortPlans: store.SortPlans(), Inbox: store.Inbox(), Outbox: store.Outbox(),
+		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), SortPlans: store.SortPlans(), Containers: store.Containers(), Inbox: store.Inbox(), Outbox: store.Outbox(),
 		Clock: memory.NewClock(t0), IDs: &memory.SequentialIDs{},
 	})
 	srv := httptest.NewServer(inbound.NewRouter(&inbound.Server{Service: svc}, nil, ""))
@@ -263,7 +263,7 @@ func TestHealthzAndReadyzWithoutAGate(t *testing.T) {
 func TestAnIdempotencyMiddlewareWrapsEveryPOSTAndNoPUTOrGET(t *testing.T) {
 	store := memory.NewStore()
 	svc := usecases.New(usecases.Deps{UoW: store.UnitOfWork(), Departures: store.Departures(), Schedules: store.Schedules(), Loads: store.Loads(),
-		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), SortPlans: store.SortPlans(), Inbox: store.Inbox(), Outbox: store.Outbox(),
+		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), SortPlans: store.SortPlans(), Containers: store.Containers(), Inbox: store.Inbox(), Outbox: store.Outbox(),
 		Clock: memory.NewClock(t0), IDs: &memory.SequentialIDs{}})
 	var seen []string
 	mw := func(route string) func(nethttp.Handler) nethttp.Handler {
@@ -278,7 +278,8 @@ func TestAnIdempotencyMiddlewareWrapsEveryPOSTAndNoPUTOrGET(t *testing.T) {
 	defer srv.Close()
 	for _, c := range [][2]string{{"POST", "/lane-schedules"}, {"POST", "/lane-schedules/l/retirements"}, {"POST", "/departures/d/cancellations"},
 		{"PUT", "/departures/d/capacity"}, {"POST", "/loads"}, {"POST", "/loads/l/packages"}, {"POST", "/loads/l/closures"},
-		{"POST", "/loads/l/dispatches"}, {"POST", "/loads/l/receipts"}, {"GET", "/departures"}, {"GET", "/departures/d"}, {"GET", "/healthz"}} {
+		{"POST", "/loads/l/dispatches"}, {"POST", "/loads/l/receipts"}, {"GET", "/departures"}, {"GET", "/departures/d"}, {"GET", "/healthz"},
+		{"POST", "/containers"}, {"POST", "/containers/c/packages"}, {"POST", "/containers/c/closures"}, {"GET", "/containers/c"}} {
 		req, _ := nethttp.NewRequest(c[0], srv.URL+c[1], strings.NewReader("{}"))
 		resp, err := nethttp.DefaultClient.Do(req)
 		if err != nil {
@@ -286,8 +287,8 @@ func TestAnIdempotencyMiddlewareWrapsEveryPOSTAndNoPUTOrGET(t *testing.T) {
 		}
 		_ = resp.Body.Close()
 	}
-	if len(seen) != 8 {
-		t.Fatalf("the middleware saw %d requests, want the 8 POSTs (PUT and GET are not keyed): %v", len(seen), seen)
+	if len(seen) != 11 {
+		t.Fatalf("the middleware saw %d requests, want the 11 POSTs (PUT and GET are not keyed): %v", len(seen), seen)
 	}
 	if seen[2] != "POST /departures/{departureId}/cancellations" || seen[4] != "POST /loads/{loadId}/packages" {
 		t.Fatalf("the middleware is scoped by the route pattern, saw %v", seen)

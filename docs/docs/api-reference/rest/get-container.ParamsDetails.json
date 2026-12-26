@@ -1,0 +1,1 @@
+{"parameters":[{"name":"containerId","in":"path","required":true,"description":"Container id.","schema":{"type":"string"}}]}

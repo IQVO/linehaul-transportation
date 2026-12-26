@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 )
 
@@ -38,10 +39,12 @@ func (c *Clock) Advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-// SequentialIDs is a ports.IDGenerator minting load-1, load-2, ...
+// SequentialIDs is a ports.IDGenerator minting load-1, load-2, ... and
+// container-1, container-2, ...
 type SequentialIDs struct {
-	mu    sync.Mutex
-	loads int
+	mu         sync.Mutex
+	loads      int
+	containers int
 }
 
 // NewLoadID returns the next load id.
@@ -50,4 +53,12 @@ func (g *SequentialIDs) NewLoadID() load.ID {
 	defer g.mu.Unlock()
 	g.loads++
 	return load.ID(fmt.Sprintf("load-%d", g.loads))
+}
+
+// NewContainerID returns the next container id.
+func (g *SequentialIDs) NewContainerID() container.ID {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.containers++
+	return container.ID(fmt.Sprintf("container-%d", g.containers))
 }

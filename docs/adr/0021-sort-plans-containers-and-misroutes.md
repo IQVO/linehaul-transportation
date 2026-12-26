@@ -3,7 +3,9 @@
 ## Status
 
 Accepted (2026-12-25). Decisions 2 and 6 are built with this ADR; decision 3 and the `SortPlanPublished` part of decision 7 (migration
-`0006_sort_plans`) followed; decisions 4, 5 and the rest of 7 arrive in later changes.
+`0006_sort_plans`) followed; the container part of decisions 4 and 7 (open, scan, close with manifest,
+`ContainerClosed`, migration `0007_containers`) came next. Loading a container, `ContainerLoaded`, decision 5 and
+`PackageMisrouted` arrive in later changes.
 
 ## Context
 
@@ -27,6 +29,13 @@ delivery station as `destinationStationNodeId` (shipping-and-tracking ADR 0019);
 6. Without a sort plan every behaviour is as before.
 7. New events `SortPlanPublished`, `ContainerClosed`, `ContainerLoaded` (analytics) and `PackageMisrouted`; the catalogue of
    ADR 0004 gains each one in the change that publishes it.
+
+Containers (first part of decision 4):
+
+- Opening needs an entry for the station in the node's sort plan of **today**, in the node's time zone.
+- A package is in at most one OPEN or CLOSED container (partial unique index), and a package on an OPEN or CLOSED load is
+  not put into a container (`package-already-loaded`).
+- Scanning checks no destination yet: the misroute check of decision 5 adds it.
 
 ## Consequences
 
