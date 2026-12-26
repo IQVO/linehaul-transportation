@@ -33,7 +33,7 @@ func newEnv(t *testing.T, mutate ...func(*usecases.Deps)) *env {
 	clock := memory.NewClock(t0)
 	deps := usecases.Deps{
 		UoW: store.UnitOfWork(), Departures: store.Departures(), Schedules: store.Schedules(), Loads: store.Loads(),
-		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Inbox: store.Inbox(), Outbox: store.Outbox(),
+		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), Inbox: store.Inbox(), Outbox: store.Outbox(),
 		Clock: clock, IDs: &memory.SequentialIDs{},
 	}
 	for _, m := range mutate {

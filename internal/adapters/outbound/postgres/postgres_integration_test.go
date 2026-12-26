@@ -27,9 +27,10 @@ func newFixture(pool *pgxpool.Pool) repocontract.Fixture {
 	return repocontract.Fixture{
 		Departures: postgres.NewDepartureRepo(pool), Schedules: postgres.NewScheduleRepo(pool), Loads: postgres.NewLoadRepo(pool),
 		Nodes: postgres.NewNodeViewRepo(pool), Lanes: postgres.NewLaneViewRepo(pool), Volumes: postgres.NewVolumeRepo(pool),
-		Inbox:  postgres.NewProcessedEventRepo(pool),
-		Outbox: postgres.NewEventOutbox(postgres.NewOutboxRepo(pool), wire.Encoder{NewID: uuid.NewString}),
-		UoW:    postgres.NewUnitOfWork(pool),
+		Destinations: postgres.NewPackageDestinationRepo(pool),
+		Inbox:        postgres.NewProcessedEventRepo(pool),
+		Outbox:       postgres.NewEventOutbox(postgres.NewOutboxRepo(pool), wire.Encoder{NewID: uuid.NewString}),
+		UoW:          postgres.NewUnitOfWork(pool),
 		OutboxCount: func() (int, error) {
 			var n int
 			err := pool.QueryRow(context.Background(), `SELECT count(*) FROM outbox_events`).Scan(&n)

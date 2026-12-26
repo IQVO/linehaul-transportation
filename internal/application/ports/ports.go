@@ -113,6 +113,18 @@ type VolumeRepository interface {
 	Save(ctx context.Context, v *volume.ExpectedVolume) error
 }
 
+// PackageDestinations is the local copy of the delivery station of each
+// package, keyed by tracking number (ADR 0021). A package without a row has an
+// unknown destination. A single consumer writes it: plain upserts.
+type PackageDestinations interface {
+	// Get returns the station node id of the package, or ErrNotFound.
+	Get(ctx context.Context, trackingNumber string) (string, error)
+	// Save inserts or replaces the station of the package.
+	Save(ctx context.Context, trackingNumber, stationNodeID string) error
+	// Delete forgets the package; an unknown one is not an error.
+	Delete(ctx context.Context, trackingNumber string) error
+}
+
 // ProcessedEvents is the inbox: it claims a CloudEvents id for one consumer.
 type ProcessedEvents interface {
 	// Claim records (consumer, eventID) and reports whether this call was the

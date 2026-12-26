@@ -21,9 +21,11 @@ type Fixture struct {
 	Nodes      ports.NodeViewRepository
 	Lanes      ports.LaneViewRepository
 	Volumes    ports.VolumeRepository
-	Inbox      ports.ProcessedEvents
-	Outbox     ports.EventOutbox
-	UoW        ports.UnitOfWork
+	// Destinations is the package_destinations read model.
+	Destinations ports.PackageDestinations
+	Inbox        ports.ProcessedEvents
+	Outbox       ports.EventOutbox
+	UoW          ports.UnitOfWork
 	// OutboxCount returns how many events are stored in the outbox.
 	OutboxCount func() (int, error)
 }
@@ -49,6 +51,7 @@ func Run(t *testing.T, factory Factory) {
 		{"Load", loadCases},
 		{"Views", viewCases},
 		{"ExpectedVolume", volumeCases},
+		{"PackageDestinations", destinationCases},
 		{"Inbox", inboxCases},
 		{"UnitOfWork", unitOfWorkCases},
 	}

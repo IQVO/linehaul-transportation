@@ -1,11 +1,13 @@
 package features_test
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/cucumber/godog"
 
+	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/volume"
@@ -20,6 +22,9 @@ func registerAssignmentSteps(sc *godog.ScenarioContext, w *world) {
 	sc.Step(`^the assignment "([^"]*)" is cancelled by order-sourcing$`, w.sourcingCancel)
 	sc.Step(`^a label with tracking number "([^"]*)" is issued for the assignment "([^"]*)"$`, w.labelIssued)
 	sc.Step(`^the label with tracking number "([^"]*)" is voided$`, w.labelVoided)
+	sc.Step(`^a label with tracking number "([^"]*)" naming the delivery station "([^"]*)" is issued for the assignment "([^"]*)"$`, w.labelWithStation)
+	sc.Step(`^the package "([^"]*)" is destined for the delivery station "([^"]*)"$`, w.destinedFor)
+	sc.Step(`^the package "([^"]*)" has no known delivery station$`, w.noStation)
 	sc.Step(`^the assignment "([^"]*)" is planned on the pickup departure "([^"]*)"$`, w.plannedOn)
 	sc.Step(`^the assignment "([^"]*)" has no planned departure$`, w.noPlannedDeparture)
 	sc.Step(`^the assignment "([^"]*)" is at node "([^"]*)"$`, w.atNode)
@@ -55,6 +60,35 @@ func (w *world) labelIssued(tracking, assignment string) {
 	w.run(func() error {
 		return w.svc.HandleLabelIssued(w.ctx(), w.eventID(), usecases.LabelIssuedInput{AssignmentID: assignment, TrackingNumber: tracking})
 	})
+}
+
+func (w *world) labelWithStation(tracking, station, assignment string) {
+	w.run(func() error {
+		return w.svc.HandleLabelIssued(w.ctx(), w.eventID(), usecases.LabelIssuedInput{
+			AssignmentID: assignment, TrackingNumber: tracking, DestinationStationNodeID: station})
+	})
+}
+
+func (w *world) destinedFor(tracking, station string) error {
+	got, err := w.store.Destinations().Get(w.ctx(), tracking)
+	if err != nil {
+		return fmt.Errorf("delivery station of package %s: %w", tracking, err)
+	}
+	if got != station {
+		return fmt.Errorf("package %s is destined for %q, want %q", tracking, got, station)
+	}
+	return nil
+}
+
+func (w *world) noStation(tracking string) error {
+	got, err := w.store.Destinations().Get(w.ctx(), tracking)
+	if errors.Is(err, ports.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("delivery station of package %s: %w", tracking, err)
+	}
+	return fmt.Errorf("package %s has the delivery station %q, want none", tracking, got)
 }
 
 func (w *world) labelVoided(tracking string) {

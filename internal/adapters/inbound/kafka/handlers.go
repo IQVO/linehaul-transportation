@@ -100,6 +100,8 @@ type (
 	labelIssuedData struct {
 		AssignmentID   string `json:"assignmentId"`
 		TrackingNumber string `json:"trackingNumber"`
+		// Station is optional on the producer side (ADR 0021).
+		Station string `json:"destinationStationNodeId"`
 	}
 	labelVoidedData struct {
 		TrackingNumber string `json:"trackingNumber"`
@@ -182,7 +184,8 @@ func OrderSourcingHandlers(s *usecases.Service) map[string]HandlerFunc {
 func ShippingHandlers(s *usecases.Service) map[string]HandlerFunc {
 	return map[string]HandlerFunc{
 		TypeLabelIssued: handle(func(ctx context.Context, id string, d labelIssuedData) error {
-			return s.HandleLabelIssued(ctx, id, usecases.LabelIssuedInput{AssignmentID: d.AssignmentID, TrackingNumber: d.TrackingNumber})
+			return s.HandleLabelIssued(ctx, id, usecases.LabelIssuedInput{
+				AssignmentID: d.AssignmentID, TrackingNumber: d.TrackingNumber, DestinationStationNodeID: d.Station})
 		}),
 		TypeLabelVoided: handle(func(ctx context.Context, id string, d labelVoidedData) error {
 			return s.HandleLabelVoided(ctx, id, usecases.LabelVoidedInput{TrackingNumber: d.TrackingNumber})

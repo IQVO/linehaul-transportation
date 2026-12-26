@@ -18,7 +18,7 @@ func TestRepositoryContract(t *testing.T) {
 		s := memory.NewStore()
 		return repocontract.Fixture{
 			Departures: s.Departures(), Schedules: s.Schedules(), Loads: s.Loads(), Nodes: s.Nodes(), Lanes: s.Lanes(),
-			Volumes: s.Volumes(), Inbox: s.Inbox(), Outbox: s.Outbox(), UoW: s.UnitOfWork(),
+			Volumes: s.Volumes(), Destinations: s.Destinations(), Inbox: s.Inbox(), Outbox: s.Outbox(), UoW: s.UnitOfWork(),
 			OutboxCount: func() (int, error) { return len(s.Outbox().Events()), nil },
 		}
 	})

@@ -45,6 +45,8 @@ type state struct {
 	volumes    map[string]volume.Snapshot
 	processed  map[string]time.Time
 	outbox     []shared.Event
+	// destinations is tracking number -> delivery station node id.
+	destinations map[string]string
 }
 
 func newState() state {
@@ -52,6 +54,7 @@ func newState() state {
 		departures: map[departure.ID]departure.Snapshot{}, schedules: map[string]schedule.Snapshot{},
 		loads: map[load.ID]load.Snapshot{}, nodes: map[string]network.NodeView{}, lanes: map[string]network.LaneView{},
 		volumes: map[string]volume.Snapshot{}, processed: map[string]time.Time{},
+		destinations: map[string]string{},
 	}
 }
 
@@ -71,7 +74,8 @@ func (s *Store) capture() state {
 	return state{
 		departures: cloneMap(d.departures), schedules: cloneMap(d.schedules), loads: cloneMap(d.loads),
 		nodes: cloneMap(d.nodes), lanes: cloneMap(d.lanes), volumes: cloneMap(d.volumes), processed: cloneMap(d.processed),
-		outbox: append([]shared.Event(nil), d.outbox...),
+		destinations: cloneMap(d.destinations),
+		outbox:       append([]shared.Event(nil), d.outbox...),
 	}
 }
 
@@ -105,6 +109,11 @@ func (s *Store) Lanes() *LaneViewRepository { return &LaneViewRepository{s} }
 
 // Volumes returns the VolumeRepository double.
 func (s *Store) Volumes() *VolumeRepository { return &VolumeRepository{s} }
+
+// Destinations returns the PackageDestinations double.
+func (s *Store) Destinations() *PackageDestinationRepository {
+	return &PackageDestinationRepository{s}
+}
 
 // Inbox returns the ProcessedEvents double.
 func (s *Store) Inbox() *Inbox { return &Inbox{s} }
