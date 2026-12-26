@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
+	"github.com/claudioed/linehaul-transportation/internal/application/errdesc"
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
@@ -245,7 +246,7 @@ func problemFromUseCase(ctx context.Context, err error, departureID string) *pro
 	case errors.Is(err, shared.ErrValidation):
 		return newProblem(http.StatusUnprocessableEntity, "validation-failed", "Validation failed", strings.TrimPrefix(err.Error(), shared.ErrValidation.Error()+": "))
 	default:
-		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return newProblem(http.StatusInternalServerError, "internal-error", "Internal server error", "the skill failed; see server logs (trace id in the response metadata)")
 	}
 }

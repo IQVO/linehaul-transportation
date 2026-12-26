@@ -102,7 +102,7 @@ func (s *Service) generateLane(ctx context.Context, laneID string) (int, error) 
 		}
 		specs, err := schedule.PlanLane(sc, lane, origin, dest, s.Clock.Now())
 		if err != nil {
-			s.Logger.InfoContext(ctx, "lane skipped", "lane", sanitizeLog(laneID), "reason", sanitizeLog(err.Error()))
+			s.Logger.InfoContext(ctx, "lane skipped", "lane", sanitizeLog(laneID), "reason", sanitizeErr(err))
 			return nil, nil
 		}
 		evs, err := s.scheduleSpecs(ctx, specs)
@@ -140,7 +140,7 @@ func (s *Service) scheduleSpecs(ctx context.Context, specs []departure.Spec) ([]
 		}
 		d, evs, err := departure.Schedule(spec, err == nil && lane.Open, now)
 		if err != nil {
-			s.Logger.InfoContext(ctx, "departure not scheduled", "departure", sanitizeLog(string(spec.ID)), "lane", sanitizeLog(spec.LaneID), "reason", sanitizeLog(err.Error()))
+			s.Logger.InfoContext(ctx, "departure not scheduled", "departure", sanitizeLog(string(spec.ID)), "lane", sanitizeLog(spec.LaneID), "reason", sanitizeErr(err))
 			continue
 		}
 		if err := s.Departures.Save(ctx, d); err != nil {
