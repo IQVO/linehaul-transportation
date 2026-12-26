@@ -15,6 +15,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
+	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 	"github.com/claudioed/linehaul-transportation/internal/domain/volume"
 )
 
@@ -57,6 +58,9 @@ var cases = []struct {
 	{"LoadArrivedEmpty", load.LoadArrived{Header: hdr, LoadID: "load-2", DepartureID: "dep-2", DestinationNodeID: "n-sc",
 		ArrivedAt: at, DepartureKind: departure.KindAir, NodeType: network.AirHub},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.load.LoadArrived", "load-2"},
+	{"SortPlanPublished", sortplan.SortPlanPublished{Header: hdr, NodeID: "n-sc", Date: "2026-10-23",
+		Entries: []sortplan.Entry{{StationNodeID: "n-ds", DepartureID: "dep-1", SortPosition: "A-1"}}},
+		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished", "n-sc:2026-10-23"},
 	{"BookingMoved", volume.BookingMoved{Header: hdr, AssignmentID: "asg-1", FromDepartureID: "dep-1", ToDepartureID: "dep-2"},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved", "dep-2"},
 	{"BookingFailed", volume.BookingFailed{Header: hdr, AssignmentID: "asg-1", DepartureID: "dep-1", Reason: volume.ReasonDepartureFull},
