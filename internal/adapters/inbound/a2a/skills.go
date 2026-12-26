@@ -67,20 +67,32 @@ type getDepartureArgs struct {
 // skill run is exactly one request mapped to one answer (ADR 0011).
 func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Event {
 	req, prob := parseSkillRequest(ec)
-	if prob != nil {
-		return reply(ec, envelope{Skill: "", Problem: prob}, prob.summary())
-	}
-
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
+	name := spanSkillName(req.Skill)
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+name)
 	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	span.SetAttributes(attribute.String("a2a.skill", name))
 
-	dto, prob := run(ctx, deps, req)
+	var dto skillDTO
+	if prob == nil {
+		dto, prob = run(ctx, deps, req)
+	}
 	if prob != nil {
-		span.SetStatus(codes.Error, prob.Detail)
+		// The Title only: the Detail quotes client-chosen text.
+		span.RecordError(errors.New(prob.Title))
+		span.SetStatus(codes.Error, prob.Title)
 		return reply(ec, envelope{Skill: req.Skill, Problem: prob}, prob.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: dto}, dto.Summary())
+}
+
+// spanSkillName bounds the span name: the skill id is chosen by the client.
+func spanSkillName(skill string) string {
+	switch skill {
+	case skillListDepartures, skillGetDeparture:
+		return skill
+	default:
+		return "unknown"
+	}
 }
 
 // run dispatches one validated request to its skill.
@@ -174,28 +186,28 @@ func (d Deps) listDepartures(ctx context.Context, rawArgs json.RawMessage) (depa
 	}
 	q := usecases.ListDeparturesQuery{Origin: args.Origin, Destination: args.Destination, Limit: args.Limit}
 	var prob *problem
-	if q.From, prob = parseInstant("from", args.From); prob != nil {
+	if q.From, prob = parseInstant(ctx, "from", args.From); prob != nil {
 		return departuresDTO{}, prob
 	}
-	if q.To, prob = parseInstant("to", args.To); prob != nil {
+	if q.To, prob = parseInstant(ctx, "to", args.To); prob != nil {
 		return departuresDTO{}, prob
 	}
 	list, err := d.Departures.ListDepartures(ctx, q)
 	if err != nil {
-		return departuresDTO{}, problemFromUseCase(err, "")
+		return departuresDTO{}, problemFromUseCase(ctx, err, "")
 	}
 	return toDeparturesDTO(list), nil
 }
 
 // parseInstant parses an optional RFC 3339 argument; an unparsable value is
 // refused as REST refuses its query parameter: 422 validation-failed.
-func parseInstant(name, raw string) (*time.Time, *problem) {
+func parseInstant(ctx context.Context, name, raw string) (*time.Time, *problem) {
 	if raw == "" {
 		return nil, nil
 	}
 	t, err := time.Parse(time.RFC3339, raw)
 	if err != nil {
-		return nil, problemFromUseCase(shared.Invalid("%s must be an RFC 3339 instant", name), "")
+		return nil, problemFromUseCase(ctx, shared.Invalid("%s must be an RFC 3339 instant", name), "")
 	}
 	return &t, nil
 }
@@ -212,7 +224,7 @@ func (d Deps) getDeparture(ctx context.Context, rawArgs json.RawMessage) (depart
 	}
 	v, err := d.Departures.GetDeparture(ctx, args.DepartureID)
 	if err != nil {
-		return departureDTO{}, problemFromUseCase(err, args.DepartureID)
+		return departureDTO{}, problemFromUseCase(ctx, err, args.DepartureID)
 	}
 	return toDepartureDTO(v), nil
 }
@@ -226,14 +238,14 @@ func (d Deps) getDeparture(ctx context.Context, rawArgs json.RawMessage) (depart
 // not-found and internal details are adapter-owned text, so neither the shared
 // error's wording nor infrastructure detail (DSNs, SQL) ever reaches an agent
 // client; the cause of a 500 is logged.
-func problemFromUseCase(err error, departureID string) *problem {
+func problemFromUseCase(ctx context.Context, err error, departureID string) *problem {
 	switch {
 	case errors.Is(err, ports.ErrNotFound):
 		return newProblem(http.StatusNotFound, "not-found", "Not found", fmt.Sprintf("no departure exists with departureId %q", departureID))
 	case errors.Is(err, shared.ErrValidation):
 		return newProblem(http.StatusUnprocessableEntity, "validation-failed", "Validation failed", strings.TrimPrefix(err.Error(), shared.ErrValidation.Error()+": "))
 	default:
-		slog.Error("a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
 		return newProblem(http.StatusInternalServerError, "internal-error", "Internal server error", "the skill failed; see server logs (trace id in the response metadata)")
 	}
 }

@@ -194,7 +194,7 @@ func TestRouterLogCarriesTheServerSpanTraceID(t *testing.T) {
 		case s.SpanKind() == trace.SpanKindServer:
 			server++
 			serverSpan = s
-		case s.Name() == "a2a.skill nope":
+		case s.Name() == "a2a.skill unknown":
 			skill++
 		}
 	}
