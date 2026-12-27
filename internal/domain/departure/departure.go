@@ -109,14 +109,22 @@ func (d *Departure) capacityEvent(now time.Time) shared.Event {
 // Book books one package (BookCapacity) and raises DepartureCapacityChanged.
 // It needs a SCHEDULED departure and now <= cutoffAt (ErrDepartureClosed) and a
 // free package (ErrDepartureFull).
-func (d *Departure) Book(now time.Time) ([]shared.Event, error) {
+func (d *Departure) Book(now time.Time) ([]shared.Event, error) { return d.BookN(1, now) }
+
+// BookN books n packages at once, all or none, with one version step and one
+// DepartureCapacityChanged (a container loaded whole, ADR 0021). The rules are
+// those of Book; n below 1 is a validation error.
+func (d *Departure) BookN(n int, now time.Time) ([]shared.Event, error) {
+	if n < 1 {
+		return nil, shared.Invalid("the number of packages to book must be at least 1, got %d", n)
+	}
 	if d.state != StateScheduled || now.After(d.cutoffAt) {
 		return nil, fmt.Errorf("%w: departure %s is %s, cutoff %s", ErrDepartureClosed, d.id, d.state, d.cutoffAt.Format(time.RFC3339))
 	}
-	if d.booked+1 > d.capacity {
+	if n > d.capacity-d.booked {
 		return nil, fmt.Errorf("%w: departure %s has %d of %d packages booked", ErrDepartureFull, d.id, d.booked, d.capacity)
 	}
-	d.booked++
+	d.booked += n
 	d.version++
 	return []shared.Event{d.capacityEvent(now)}, nil
 }

@@ -28,7 +28,7 @@ const (
 const schemaVersion = 1
 
 // analyticsOnly lists the events that go to the analytics stream only.
-var analyticsOnly = map[string]bool{"DepartureDeparted": true, "DepartureArrived": true, "LoadClosed": true}
+var analyticsOnly = map[string]bool{"DepartureDeparted": true, "DepartureArrived": true, "LoadClosed": true, "ContainerLoaded": true}
 
 // Encoder builds outbox messages. NewID mints the CloudEvents id of one occurrence.
 type Encoder struct {
@@ -112,6 +112,8 @@ func dataOf(ev shared.Event) (any, error) {
 			utc(e.ArrivedAt), string(e.DepartureKind), string(e.NodeType)}, nil
 	case container.ContainerClosed:
 		return containerClosedData(e), nil
+	case container.ContainerLoaded:
+		return containerLoadedData(e), nil
 	case sortplan.SortPlanPublished:
 		return sortPlanData(e), nil
 	case volume.BookingMoved:

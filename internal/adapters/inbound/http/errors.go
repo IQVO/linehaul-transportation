@@ -76,6 +76,7 @@ var problemCatalogue = []struct {
 	{container.ErrNoSortPlanEntry, problem{http.StatusConflict, "no-sort-plan-entry", "No sort plan entry for the station"}, replayRetryable},
 	{container.ErrPackageAlreadyContained, problem{http.StatusConflict, "package-already-contained", "Package is already in an active container"}, replayRetryable},
 	{container.ErrContainerEmpty, problem{http.StatusConflict, "container-empty", "Container is empty"}, replayRetryable},
+	{container.ErrDestinationMismatch, problem{http.StatusConflict, "container-destination-mismatch", "The load does not serve the container's station"}, replayRetryable},
 	{shared.ErrIllegalTransition, problem{http.StatusConflict, "illegal-transition", "Illegal state transition"}, replayRetryable},
 	{ports.ErrConcurrentUpdate, problem{http.StatusConflict, "concurrent-update", "The resource was modified by another request; re-fetch it and retry"}, replayRetryable},
 }

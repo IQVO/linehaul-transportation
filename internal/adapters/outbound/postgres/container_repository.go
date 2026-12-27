@@ -69,8 +69,8 @@ func (r *ContainerRepo) Save(ctx context.Context, c *container.Container) error 
 			return fmt.Errorf("replace packages of container %s: %w", s.ID, err)
 		}
 		_, err := q.Exec(ctx, `INSERT INTO container_packages (container_id, position, tracking_number, active)
-			SELECT $1, t.ord - 1, t.tn, TRUE FROM unnest($2::text[]) WITH ORDINALITY AS t(tn, ord)`,
-			string(s.ID), s.TrackingNumbers)
+			SELECT $1, t.ord - 1, t.tn, $3 FROM unnest($2::text[]) WITH ORDINALITY AS t(tn, ord)`,
+			string(s.ID), s.TrackingNumbers, s.State.Active())
 		if violatedConstraint(err) == containerActiveTrackingKey {
 			return fmt.Errorf("container %s: %w", s.ID, container.ErrPackageAlreadyContained)
 		}

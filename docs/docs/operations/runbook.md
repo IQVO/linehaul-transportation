@@ -75,7 +75,7 @@ DSN; there is no separate migration job. Concurrent boots are serialised by gola
 | consumed | `retailnetwork.order-sourcing.events` | `FulfillmentReleasedToNode`, `FulfillmentReassigned`, `FulfillmentLocked`, `FulfillmentCancelled` | `ORDER_SOURCING_CONSUMER_GROUP`, deployed as `linehaul-transportation-order-sourcing` |
 | consumed | `retailnetwork.shipping-and-tracking.events` | `LabelIssued`, `LabelVoided` | `SHIPPING_AND_TRACKING_CONSUMER_GROUP`, deployed as `linehaul-transportation-shipping-and-tracking` |
 | published | `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` | - |
-| published | `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed` (analytics only) | - |
+| published | `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded` (analytics only) | - |
 | dead letters | `<consumed topic>.dlq` (for example `retailnetwork.order-sourcing.events.dlq`) | the original message plus `x-dlq-*` headers | - |
 
 Consumer group ids must be stable and service-prefixed, never derived from the pod name: a rescheduled pod then resumes from its committed offsets.

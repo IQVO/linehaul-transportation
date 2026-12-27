@@ -43,3 +43,17 @@ func (s *Server) handleCloseContainer(w http.ResponseWriter, r *http.Request) {
 	v, err := s.Service.CloseContainer(r.Context(), chi.URLParam(r, "containerId"))
 	respond(w, r, http.StatusOK, v, err)
 }
+
+type loadContainerBody struct {
+	ContainerID string `json:"containerId"`
+}
+
+func (s *Server) handleLoadContainer(w http.ResponseWriter, r *http.Request) {
+	var b loadContainerBody
+	if err := decodeBody(r, &b); err != nil {
+		writeError(w, r, err)
+		return
+	}
+	v, err := s.Service.LoadContainer(r.Context(), chi.URLParam(r, "loadId"), b.ContainerID)
+	respond(w, r, http.StatusOK, v, err)
+}

@@ -172,4 +172,6 @@ var slugs = map[string]error{
 	"no-sort-plan-entry":        container.ErrNoSortPlanEntry,
 	"package-already-contained": container.ErrPackageAlreadyContained,
 	"container-empty":           container.ErrContainerEmpty,
+
+	"container-destination-mismatch": container.ErrDestinationMismatch,
 }

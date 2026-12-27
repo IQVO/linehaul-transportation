@@ -43,7 +43,7 @@ See the [Quickstart](/docs/overview/quickstart) for real responses.
 
 - **Errors** are RFC 9457 `application/problem+json` with `type = https://retailnetwork.example/problems/<slug>`. The slugs: `malformed-request`,
   `request-body-too-large`, `not-found`, `invalid-departure-times`, `overlapping-slots`, `validation-failed`, `departure-full`, `lane-closed`,
-  `departure-closed`, `package-already-loaded`, `load-over-capacity`, `load-already-exists`, `illegal-transition`, `concurrent-update`,
+  `departure-closed`, `package-already-loaded`, `load-over-capacity`, `load-already-exists`, `package-already-contained`, `container-destination-mismatch`, `illegal-transition`, `concurrent-update`,
   `idempotency-key-required`, `idempotency-key-invalid`, `idempotency-key-reused` and `internal-error`. Statuses and remedies are on
   [Troubleshooting](/docs/operations/troubleshooting#rest-problem-types).
 - **`Idempotency-Key`.** Required on every POST (`400 idempotency-key-required` when absent, `idempotency-key-invalid` unless 1 to 128 printable ASCII characters); the key is global, not per route. `PUT` is idempotent by method and takes none. The

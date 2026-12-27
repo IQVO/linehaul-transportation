@@ -22,11 +22,11 @@ func (r *ContainerRepository) Get(ctx context.Context, id container.ID) (*contai
 }
 
 // FindActiveByTracking returns the container holding the tracking number, or
-// ports.ErrNotFound. Every stored state (OPEN, CLOSED) is active.
+// ports.ErrNotFound. Only an OPEN or CLOSED container is active.
 func (r *ContainerRepository) FindActiveByTracking(ctx context.Context, trackingNumber string) (container.ID, error) {
 	defer r.s.enter(ctx)()
 	for id, sn := range r.s.data.containers {
-		if slices.Contains(sn.TrackingNumbers, trackingNumber) {
+		if sn.State.Active() && slices.Contains(sn.TrackingNumbers, trackingNumber) {
 			return id, nil
 		}
 	}
@@ -43,7 +43,7 @@ func (r *ContainerRepository) Save(ctx context.Context, c *container.Container) 
 	}
 	for id, other := range r.s.data.containers {
 		for _, tn := range sn.TrackingNumbers {
-			if id != sn.ID && slices.Contains(other.TrackingNumbers, tn) {
+			if id != sn.ID && sn.State.Active() && other.State.Active() && slices.Contains(other.TrackingNumbers, tn) {
 				return container.ErrPackageAlreadyContained
 			}
 		}

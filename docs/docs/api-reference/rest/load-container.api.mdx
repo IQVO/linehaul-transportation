@@ -1,0 +1,70 @@
+---
+id: load-container
+title: "Load a closed container whole onto a load (LoadContainer)"
+description: "Adds every package of a CLOSED container to an OPEN load, or none, and publishes ContainerLoaded. On a LINEHAUL or AIR departure all of them are booked at once. The container must be at the load's origin, and its station must be the load's destination or be mapped to the load's departure by the origin's sort plan of the departure's local date (container-destination-mismatch). A container already on the load changes nothing."
+sidebar_label: "Load a closed container whole onto a load (LoadContainer)"
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: docs/api-reference/rest/linehaul-transportation-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Load a closed container whole onto a load (LoadContainer)"}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/loads/{loadId}/containers"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Adds every package of a CLOSED container to an OPEN load, or none, and publishes ContainerLoaded. On a LINEHAUL or AIR departure all of them are booked at once. The container must be at the load's origin, and its station must be the load's destination or be mapped to the load's departure by the origin's sort plan of the departure's local date (container-destination-mismatch). A container already on the load changes nothing.
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./load-container.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./load-container.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./load-container.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

@@ -5,7 +5,8 @@
 // (CloseLoad), CLOSED -> DEPARTED (DispatchLoad), DEPARTED -> ARRIVED
 // (ReceiveLoad). AddPackage adds a tracking number while OPEN. Invariants: a
 // package is on at most one OPEN or CLOSED load (ErrPackageAlreadyLoaded,
-// decided with the answer of the repository), the package count never exceeds
+// decided with the answer of the repository), a container is loaded whole or not
+// at all (AddContainer, ADR 0021), the package count never exceeds
 // the capacity snapshot of OpenLoad (ErrLoadOverCapacity), a departure has at
 // most one load (ErrLoadAlreadyExists, ADR 0002 A19).
 package load
@@ -64,6 +65,7 @@ type Load struct {
 	destType    network.NodeType
 	capacity    int
 	packages    []string
+	containers  []string
 	state       State
 	departedAt  time.Time
 	arrivedAt   time.Time
@@ -81,6 +83,7 @@ type Snapshot struct {
 	DestinationType   network.NodeType
 	CapacityPackages  int
 	TrackingNumbers   []string
+	ContainerIDs      []string
 	State             State
 	DepartedAt        time.Time
 	ArrivedAt         time.Time
@@ -136,6 +139,39 @@ func (l *Load) AddPackage(tracking string, otherActive bool, depState departure.
 		return false, fmt.Errorf("%w: load %s holds %d of %d packages", ErrLoadOverCapacity, l.id, len(l.packages), l.capacity)
 	}
 	l.packages = append(l.packages, tracking)
+	l.version++
+	return true, nil
+}
+
+// HasContainer reports whether the container was already loaded onto this load.
+func (l *Load) HasContainer(containerID string) bool {
+	return slices.Contains(l.containers, containerID)
+}
+
+// AddContainer adds every package of a container to an OPEN load whose
+// departure is SCHEDULED, or none of them (LoadContainer, ADR 0021). A
+// container already on this load changes nothing and reports added=false.
+// otherActive is the repository's answer to "is any of these packages on
+// another OPEN or CLOSED load".
+func (l *Load) AddContainer(containerID string, tracking []string, otherActive bool, depState departure.State) (added bool, err error) {
+	if !shared.ValidID(containerID) || len(tracking) == 0 {
+		return false, shared.Invalid("a container has a valid containerId and at least one package")
+	}
+	if l.state != StateOpen || depState != departure.StateScheduled {
+		return false, fmt.Errorf("%w: AddContainer on load %s in state %s, departure %s", shared.ErrIllegalTransition, l.id, l.state, depState)
+	}
+	if l.HasContainer(containerID) {
+		return false, nil
+	}
+	if otherActive || slices.ContainsFunc(tracking, func(tn string) bool { return slices.Contains(l.packages, tn) }) {
+		return false, fmt.Errorf("%w: a package of container %s", ErrPackageAlreadyLoaded, containerID)
+	}
+	if len(tracking) > l.capacity-len(l.packages) {
+		return false, fmt.Errorf("%w: load %s holds %d of %d packages, container %s has %d",
+			ErrLoadOverCapacity, l.id, len(l.packages), l.capacity, containerID, len(tracking))
+	}
+	l.packages = append(l.packages, tracking...)
+	l.containers = append(l.containers, containerID)
 	l.version++
 	return true, nil
 }
@@ -209,7 +245,7 @@ func (l *Load) Snapshot() Snapshot {
 	return Snapshot{
 		ID: l.id, DepartureID: l.departureID, Kind: l.kind, OriginNodeID: l.origin, DestinationNodeID: l.destination,
 		OriginType: l.originType, DestinationType: l.destType, CapacityPackages: l.capacity,
-		TrackingNumbers: slices.Clone(l.packages), State: l.state, DepartedAt: l.departedAt, ArrivedAt: l.arrivedAt, Version: l.version,
+		TrackingNumbers: slices.Clone(l.packages), ContainerIDs: slices.Clone(l.containers), State: l.state, DepartedAt: l.departedAt, ArrivedAt: l.arrivedAt, Version: l.version,
 	}
 }
 
@@ -224,6 +260,9 @@ func Restore(s Snapshot) (*Load, error) {
 	if err := validatePackages(s); err != nil {
 		return nil, err
 	}
+	if err := validateContainers(s); err != nil {
+		return nil, err
+	}
 	departed := s.State == StateDeparted || s.State == StateArrived
 	if departed != !s.DepartedAt.IsZero() || (s.State == StateArrived) != !s.ArrivedAt.IsZero() {
 		return nil, shared.Corrupt("load %s: departedAt/arrivedAt do not match state %s", s.ID, s.State)
@@ -231,7 +270,7 @@ func Restore(s Snapshot) (*Load, error) {
 	return &Load{
 		id: s.ID, departureID: s.DepartureID, kind: s.Kind, origin: s.OriginNodeID, destination: s.DestinationNodeID,
 		originType: s.OriginType, destType: s.DestinationType, capacity: s.CapacityPackages,
-		packages: append([]string{}, s.TrackingNumbers...), state: s.State,
+		packages: append([]string{}, s.TrackingNumbers...), containers: slices.Clone(s.ContainerIDs), state: s.State,
 		departedAt: shared.UTC(s.DepartedAt), arrivedAt: shared.UTC(s.ArrivedAt), version: s.Version,
 	}, nil
 }
@@ -258,6 +297,17 @@ func validatePackages(s Snapshot) error {
 			return shared.Corrupt("load %s: tracking number %q is invalid or repeated", s.ID, p)
 		}
 		seen[p] = true
+	}
+	return nil
+}
+
+func validateContainers(s Snapshot) error {
+	seen := map[string]bool{}
+	for _, c := range s.ContainerIDs {
+		if !shared.ValidID(c) || seen[c] {
+			return shared.Corrupt("load %s: container %q is invalid or repeated", s.ID, c)
+		}
+		seen[c] = true
 	}
 	return nil
 }

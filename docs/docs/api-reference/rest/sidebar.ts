@@ -72,6 +72,12 @@ const sidebar: SidebarsConfig = {
       items: [
         {
           type: "doc",
+          id: "api-reference/rest/load-container",
+          label: "Load a closed container whole onto a load (LoadContainer)",
+          className: "api-method post",
+        },
+        {
+          type: "doc",
           id: "api-reference/rest/open-load",
           label: "Open a load on a departure (OpenLoad)",
           className: "api-method post",

@@ -64,6 +64,7 @@ type Load struct {
 	CapacityPackages  int        `json:"capacityPackages"`
 	PackageCount      int        `json:"packageCount"`
 	TrackingNumbers   []string   `json:"trackingNumbers"`
+	ContainerIDs      []string   `json:"containerIds,omitempty"`
 	State             string     `json:"state"`
 	DepartedAt        *time.Time `json:"departedAt,omitempty"`
 	ArrivedAt         *time.Time `json:"arrivedAt,omitempty"`
@@ -117,6 +118,6 @@ func FromLoad(l *load.Load) Load {
 	return Load{
 		LoadID: string(s.ID), DepartureID: string(s.DepartureID), DepartureKind: string(s.Kind), OriginNodeID: s.OriginNodeID,
 		DestinationNodeID: s.DestinationNodeID, CapacityPackages: s.CapacityPackages, PackageCount: len(s.TrackingNumbers),
-		TrackingNumbers: s.TrackingNumbers, State: string(s.State), DepartedAt: optional(s.DepartedAt), ArrivedAt: optional(s.ArrivedAt),
+		TrackingNumbers: s.TrackingNumbers, ContainerIDs: s.ContainerIDs, State: string(s.State), DepartedAt: optional(s.DepartedAt), ArrivedAt: optional(s.ArrivedAt),
 	}
 }

@@ -65,6 +65,9 @@ var cases = []struct {
 	{"ContainerClosed", container.ContainerClosed{Header: hdr, ContainerID: "container-1", NodeID: "n-sc", Kind: container.KindCage,
 		StationNodeID: "n-ds", TrackingNumbers: []string{"TN1", "TN2"}, ClosedAt: at.In(saoPau)},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed", "container-1"},
+	{"ContainerLoaded", container.ContainerLoaded{Header: hdr, ContainerID: "container-1", LoadID: "load-1", DepartureID: "dep-1",
+		NodeID: "n-sc", StationNodeID: "n-ds", PackageCount: 2, LoadedAt: at.In(saoPau)},
+		wire.AnalyticsTopic, "com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoaded", "container-1"},
 	{"BookingMoved", volume.BookingMoved{Header: hdr, AssignmentID: "asg-1", FromDepartureID: "dep-1", ToDepartureID: "dep-2"},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved", "dep-2"},
 	{"BookingFailed", volume.BookingFailed{Header: hdr, AssignmentID: "asg-1", DepartureID: "dep-1", Reason: volume.ReasonDepartureFull},
@@ -163,7 +166,7 @@ func TestAnEventWithoutASubjectIsRefused(t *testing.T) {
 
 // TestStreamsMatchTheCatalogue proves the stream of every event name.
 func TestStreamsMatchTheCatalogue(t *testing.T) {
-	analytics := map[string]bool{"DepartureDeparted": true, "DepartureArrived": true, "LoadClosed": true}
+	analytics := map[string]bool{"DepartureDeparted": true, "DepartureArrived": true, "LoadClosed": true, "ContainerLoaded": true}
 	for _, c := range cases {
 		want := cloudevents.StreamEvents
 		if analytics[c.event.EventName()] {

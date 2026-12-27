@@ -101,7 +101,7 @@ key = aggregate id.
 
 - **Published** to `retailnetwork.linehaul-transportation.events`: `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`,
   `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` (the last two carry `departureKind` and `nodeType`).
-  To `retailnetwork.linehaul-transportation.analytics` only: `DepartureDeparted`, `DepartureArrived`, `LoadClosed`.
+  To `retailnetwork.linehaul-transportation.analytics` only: `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded`.
   Real types, verbatim from the contract:
   `com.retailnetwork.logistics.linehaul-transportation.departure.DepartureScheduled` /
   `com.retailnetwork.logistics.linehaul-transportation.load.LoadArrived`.

@@ -115,13 +115,14 @@ dedupe of migration 0002 and `load_packages`, which `LoadRepo.Save` rewrites fro
 | `no-sort-plan-entry` | RETRYABLE | 409 | added by ADR 0021: the planner publishes a plan and the same `POST /containers` passes |
 | `package-already-contained` | RETRYABLE | 409 | added by ADR 0021: the other container releases the package |
 | `container-empty` | RETRYABLE | 409 | added by ADR 0021: another request scans a package into the container |
+| `container-destination-mismatch` | RETRYABLE | 409 | added by ADR 0021: the planner republishes the sort plan and the same `POST /loads/{loadId}/containers` passes |
 | `lane-closed` | RETRYABLE | 409 | `Departure.Schedule` 77-78 over the lane view's `Open` (`generate.go` 136): a lane reopens. No keyed route reaches it today (only the horizon roll does); it is classed because the catalogue maps it and the writer would mark it (J8) |
 
 Problems the capture never holds (not catalogue entries, never stored): `idempotency-key-required` and `idempotency-key-invalid`
 (400) and `idempotency-key-reused` (409) are written by the middleware itself, before or instead of the handler (`keyFrom`,
 `replay`); `resource-not-found` (404, a NUL in the path) by `rejectNUL`; `internal-error` (500) and `dependency-unavailable` (503,
 `/readyz`) are 5xx; `invalid-limit`, `invalid-cursor` and `unknown-query-parameter` (`problemError`, `departures_list.go`) belong to
-the unkeyed `GET /departures`. 14 distinct slugs in 14 catalogue entries: 7 FINAL, 7 RETRYABLE, 0 OUTCOME.
+the unkeyed `GET /departures`.
 
 ### Judgement calls
 
