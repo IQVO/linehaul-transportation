@@ -7,6 +7,7 @@ import (
 
 	"github.com/claudioed/linehaul-transportation/internal/application/views"
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 )
@@ -96,9 +97,12 @@ func (s *Service) withContainer(ctx context.Context, id string, step func(contex
 }
 
 // AddPackageToContainer scans a package into an OPEN container. Scanning it
-// again changes nothing. A package of unknown destination is accepted.
+// again changes nothing. A package of unknown destination is accepted; one for
+// another station is a misroute (ADR 0021).
 func (s *Service) AddPackageToContainer(ctx context.Context, containerID, trackingNumber string) (views.Container, error) {
-	return s.withContainer(ctx, containerID, func(ctx context.Context, c *container.Container) ([]shared.Event, error) {
+	unknown := false
+	v, err := s.withContainer(ctx, containerID, func(ctx context.Context, c *container.Container) ([]shared.Event, error) {
+		unknown = false // a retried unit starts over
 		other, err := s.Containers.FindActiveByTracking(ctx, trackingNumber)
 		if err != nil && !isNotFound(err) {
 			return nil, err
@@ -108,9 +112,24 @@ func (s *Service) AddPackageToContainer(ctx context.Context, containerID, tracki
 		if err != nil && !isNotFound(err) {
 			return nil, err
 		}
-		_, err = c.AddPackage(trackingNumber, otherContained, err == nil)
-		return nil, err
+		added, err := c.AddPackage(trackingNumber, otherContained, err == nil)
+		if err != nil || !added {
+			return nil, err
+		}
+		station, err := s.stationOf(ctx, trackingNumber)
+		if err != nil {
+			return nil, err
+		}
+		unknown = station == ""
+		return nil, misroute.Scan{
+			TrackingNumber: trackingNumber, NodeID: c.NodeID(), StationNodeID: station,
+			ContainerID: c.ID(), ContainerStationNodeID: c.StationNodeID(),
+		}.CheckContainer()
 	})
+	if err == nil && unknown {
+		s.sortMetrics().UnknownDestination(ctx)
+	}
+	return v, err
 }
 
 // CloseContainer closes an OPEN container with its manifest; a CLOSED container

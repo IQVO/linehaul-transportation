@@ -15,6 +15,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
@@ -59,7 +60,7 @@ func (w *world) reset() {
 	w.store, w.clock = s, memory.NewClock(bddNow)
 	w.svc = usecases.New(usecases.Deps{
 		UoW: s.UnitOfWork(), Departures: s.Departures(), Schedules: s.Schedules(), Loads: s.Loads(), Nodes: s.Nodes(), Lanes: s.Lanes(),
-		Volumes: s.Volumes(), Destinations: s.Destinations(), SortPlans: s.SortPlans(), Containers: s.Containers(), Inbox: s.Inbox(), Outbox: s.Outbox(), Clock: w.clock, IDs: &memory.SequentialIDs{},
+		Volumes: s.Volumes(), Destinations: s.Destinations(), SortPlans: s.SortPlans(), Containers: s.Containers(), Misroutes: s.Misroutes(), Inbox: s.Inbox(), Outbox: s.Outbox(), Clock: w.clock, IDs: &memory.SequentialIDs{},
 	})
 	w.lanes, w.departures, w.loads = map[string]network.LaneView{}, map[string]string{}, map[string]string{}
 	w.containers = map[string]string{}
@@ -174,4 +175,6 @@ var slugs = map[string]error{
 	"container-empty":           container.ErrContainerEmpty,
 
 	"container-destination-mismatch": container.ErrDestinationMismatch,
+
+	"package-misrouted": misroute.ErrPackageMisrouted,
 }

@@ -28,11 +28,11 @@ handlers in `handlers.go`, wired in `cmd/api/main.go`):
 - **Errors** are RFC 9457 `application/problem+json`: `type` is `https://retailnetwork.example/problems/<slug>` (catalogue in
   `internal/adapters/inbound/http/errors.go`), plus `title`, `status`, `detail`, `instance`. Shared: `not-found` 404, `illegal-transition` 409,
   `concurrent-update` 409, `validation-failed` 422; one slug per model `Err...` (`departure-full`, `departure-closed`, `lane-closed`,
-  `package-already-loaded`, `load-over-capacity`, `load-already-exists`, `invalid-departure-times`, `overlapping-slots`); an unmapped error is
+  `package-already-loaded`, `load-over-capacity`, `load-already-exists`, `invalid-departure-times`, `overlapping-slots`, `package-misrouted`); an unmapped error is
   an opaque 500 `internal-error`. A new `Err` needs a catalogue row, an OpenAPI mention and a case in `handlers_test.go`.
 - **Idempotency-Key** is required on all eight POST routes (`idempotency.go`; `PUT .../capacity` is idempotent by method and unkeyed): a global key,
   fingerprint `sha256(method, path, body)`; same key + same request replays the first response when it is final for the request (a 2xx or a FINAL
-  refusal; header `Idempotency-Replayed: true`); a RETRYABLE refusal releases the key and a retry runs again (ADR 0015: every problem type declares its
+  refusal, or the OUTCOME refusal `package-misrouted`, ADR 0021; header `Idempotency-Replayed: true`); a RETRYABLE refusal releases the key and a retry runs again (ADR 0015: every problem type declares its
   `replay` class on its catalogue entry in `errors.go`, a new one without a class fails `TestEveryProblemTypeDeclaresAReplayClass`, and the class table of
   ADR 0015 and the RETRYABLE list of the `Idempotency-Key` text in `apis/openapi.yaml` are held equal to the catalogue); same key + other request is 409
   `idempotency-key-reused` while the key holds a stored answer, missing key 400 `idempotency-key-required`, a key not 1-128 printable ASCII 400

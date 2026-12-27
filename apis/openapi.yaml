@@ -168,7 +168,9 @@ paths:
       summary: Scan a package into an open container (AddPackageToContainer)
       description: >-
         Scanning a package already in this container changes nothing. A package
-        of unknown destination is accepted. Refused with package-already-contained
+        of unknown destination is accepted. A package whose delivery station is
+        not the container's is refused with package-misrouted: it is not added
+        and the misroute is recorded (PackageMisrouted). Also refused with package-already-contained
         (another OPEN or CLOSED container), package-already-loaded (an OPEN or
         CLOSED load) and illegal-transition (container not OPEN).
       parameters:
@@ -569,7 +571,12 @@ paths:
         booked on the departure (gap G15): 409 departure-full or
         departure-closed when it cannot be. On a PICKUP departure the booking
         was made at FulfillmentLocked and booked does not change. Adding a
-        tracking number that is already on this load changes nothing.
+        tracking number that is already on this load changes nothing. Where
+        the origin node has a sort plan of the departure's local date that
+        maps the package's delivery station to another departure, and the load
+        does not end at that station, the answer is 409 package-misrouted: the
+        package is not added and the misroute is recorded (PackageMisrouted).
+        A package of unknown destination is not checked.
       parameters:
         - $ref: '#/components/parameters/LoadId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -716,7 +723,8 @@ components:
         the same key within 24 hours returns the first response (status and
         body, header Idempotency-Replayed: true) when that response is final
         for the request: a 2xx, or a refusal that is a function of the request
-        alone. A refusal that depends on state another request can change is
+        alone, or package-misrouted, whose misroute record is committed with
+        it. Any other refusal that depends on state another request can change is
         not stored and the key is released, so a retry under the same key runs
         again (with another body it is a new request). These problem types are
         not stored and release the key: concurrent-update,
@@ -838,7 +846,8 @@ components:
         package-already-loaded (ErrPackageAlreadyLoaded), load-over-capacity
         (ErrLoadOverCapacity), load-already-exists (ErrLoadAlreadyExists),
         no-sort-plan-entry, package-already-contained, container-empty,
-        container-destination-mismatch, illegal-transition and concurrent-update.
+        container-destination-mismatch, package-misrouted, illegal-transition and
+        concurrent-update.
       content:
         application/problem+json:
           schema:

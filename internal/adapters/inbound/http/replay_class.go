@@ -21,7 +21,7 @@ const (
 	replayFinal
 	// replayOutcome: the command committed state and then refused, and the
 	// refusal must be remembered. The handler's writes commit together with the
-	// stored answer. No problem type of this service is one (ADR 0015).
+	// stored answer. package-misrouted is the one such type (ADR 0015, ADR 0021).
 	replayOutcome
 	// replayRetryable: nothing was committed and the answer depends on state
 	// that can change. Nothing is stored and the key is released: the same

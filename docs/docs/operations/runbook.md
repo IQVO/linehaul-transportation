@@ -74,7 +74,7 @@ DSN; there is no separate migration job. Concurrent boots are serialised by gola
 | consumed | `retailnetwork.node-topology.events` | `NodeRegistered`, `NodeOperationalProfileDeclared`, `NodeActivated`, `NodeSuspended`, `NodeRetired`, `LaneOpened`, `LaneClosed` | `NODE_TOPOLOGY_CONSUMER_GROUP` (`config.nodeTopologyConsumerGroup`), deployed as `linehaul-transportation-node-topology` |
 | consumed | `retailnetwork.order-sourcing.events` | `FulfillmentReleasedToNode`, `FulfillmentReassigned`, `FulfillmentLocked`, `FulfillmentCancelled` | `ORDER_SOURCING_CONSUMER_GROUP`, deployed as `linehaul-transportation-order-sourcing` |
 | consumed | `retailnetwork.shipping-and-tracking.events` | `LabelIssued`, `LabelVoided` | `SHIPPING_AND_TRACKING_CONSUMER_GROUP`, deployed as `linehaul-transportation-shipping-and-tracking` |
-| published | `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` | - |
+| published | `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived`, `PackageMisrouted` | - |
 | published | `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded` (analytics only) | - |
 | dead letters | `<consumed topic>.dlq` (for example `retailnetwork.order-sourcing.events.dlq`) | the original message plus `x-dlq-*` headers | - |
 
@@ -120,7 +120,7 @@ See [Observability](/docs/operations/observability) for the full list. In short:
 - **Grafana dashboard** uid `warehouse-linehaul-transportation` (warehouse-infra): Kong rate/errors/latency, service HTTP RED, the
   `linehaul_loads_dispatched_total` business row, Go runtime and Loki panels.
 - **Alerts**: `WarehouseKong5xxRatioHigh`, `WarehousePodRestarting` and the four SLO burn-rate alerts (availability and latency, fast and slow).
-- **Honest gap**: the only business instrument is `linehaul.loads.dispatched`. Outbox backlog, consumer lag and dead letters are not metered and not
+- **Honest gap**: the only business instruments are `linehaul.loads.dispatched` and the sort-centre counters of ADR 0021 (`linehaul.misroutes`, `linehaul.packages.loaded`, `linehaul.packages.unknown_destination`). Outbox backlog, consumer lag and dead letters are not metered and not
   alerted: use the SQL and the log patterns below.
 
 ## Failure modes

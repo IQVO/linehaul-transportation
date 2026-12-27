@@ -72,8 +72,11 @@ func (s *Service) OpenLoad(ctx context.Context, departureID string) (views.Load,
 
 // AddPackage adds a tracking number to an OPEN load. On a LINEHAUL or AIR
 // departure the package is also booked on the departure (gap G15, ADR 0002 A20).
+// A sort plan of the origin node can refuse it as a misroute (ADR 0021).
 func (s *Service) AddPackage(ctx context.Context, loadID, trackingNumber string) (views.Load, error) {
-	return s.withLoad(ctx, loadID, func(ctx context.Context, l *load.Load, d *departure.Departure) ([]shared.Event, []shared.Event, error) {
+	scanned, unknown := false, false
+	v, err := s.withLoad(ctx, loadID, func(ctx context.Context, l *load.Load, d *departure.Departure) ([]shared.Event, []shared.Event, error) {
+		scanned, unknown = false, false // a retried unit starts over
 		other, err := s.Loads.FindActiveByTracking(ctx, trackingNumber)
 		if err != nil && !isNotFound(err) {
 			return nil, nil, err
@@ -84,12 +87,13 @@ func (s *Service) AddPackage(ctx context.Context, loadID, trackingNumber string)
 			return nil, nil, err
 		}
 		// A package in an OPEN or CLOSED container moves with it (ADR 0021).
-		if _, err := s.Containers.FindActiveByTracking(ctx, trackingNumber); !isNotFound(err) {
-			if err == nil {
-				err = fmt.Errorf("%w: %s", container.ErrPackageAlreadyContained, trackingNumber)
-			}
+		if err := s.checkNotContained(ctx, trackingNumber); err != nil {
 			return nil, nil, err
 		}
+		if unknown, err = s.checkDirectScan(ctx, l, d, trackingNumber); err != nil {
+			return nil, nil, err
+		}
+		scanned = true
 		var devs []shared.Event
 		if l.Kind() != departure.KindPickup {
 			if devs, err = d.Book(s.Clock.Now()); err != nil {
@@ -98,6 +102,19 @@ func (s *Service) AddPackage(ctx context.Context, loadID, trackingNumber string)
 		}
 		return nil, devs, nil
 	})
+	if err == nil && scanned {
+		s.countDirectScan(ctx, unknown)
+	}
+	return v, err
+}
+
+// checkNotContained refuses a package that is in an OPEN or CLOSED container.
+func (s *Service) checkNotContained(ctx context.Context, trackingNumber string) error {
+	_, err := s.Containers.FindActiveByTracking(ctx, trackingNumber)
+	if err == nil {
+		return fmt.Errorf("%w: %s", container.ErrPackageAlreadyContained, trackingNumber)
+	}
+	return ignoreNotFound(err)
 }
 
 // CloseLoad closes an OPEN load and its departure; a CLOSED load is returned unchanged.

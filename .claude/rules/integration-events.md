@@ -47,6 +47,7 @@ Every Kafka message this service produces is a CloudEvents 1.0 event in structur
 | `departure.BookingFailed` | events | departureId |
 | `sortplan.SortPlanPublished` | events | nodeId:date |
 | `container.ContainerClosed` | events | containerId |
+| `misroute.PackageMisrouted` | events | misrouteId |
 | `load.LoadDeparted` | events | loadId |
 | `load.LoadArrived` | events | loadId |
 | `departure.DepartureDeparted` | analytics | departureId |

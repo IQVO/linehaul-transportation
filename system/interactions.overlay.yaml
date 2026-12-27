@@ -472,6 +472,40 @@ interactions:
       criticality: best-effort
       onFailure: outbox-retry
 
+  # --- misroutes
+  - id: add-package-to-container-publish-package-misrouted
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted }
+    business:
+      capability: sortation.operations
+      process: container-build
+      useCase: Service   # method AddPackageToContainer
+      triggers:
+        - { kind: api, via: rest, ref: addPackageToContainer, actor: "human:sort-center-operator" }
+      purpose: "Announce a scan refused because the package belongs to another station or departure."
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: add-package-publish-package-misrouted
+    technology: event.publish
+    operation:
+      asset: linehaul-transportation/asyncapi
+      id: publishLinehaulEvents
+      effect: write
+      event: { channel: retailnetwork.linehaul-transportation.events, type: com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted }
+    business:
+      capability: sortation.operations
+      process: load-building
+      useCase: Service   # method AddPackage
+      triggers:
+        - { kind: api, via: rest, ref: addPackageToLoad, actor: "human:sort-center-operator" }
+      purpose: "Announce a scan refused because the package belongs to another station or departure."
+      criticality: best-effort
+      onFailure: outbox-retry
+
   # --- ChangeDepartureCapacity
   - id: change-departure-capacity-publish-departure-capacity-changed
     technology: event.publish

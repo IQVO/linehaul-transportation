@@ -38,6 +38,7 @@ Consumers dispatch on the full `type`, ignore unknown types and dedupe on `id`. 
 | `departure.BookingMoved` | an assignment rebooked onto the next pickup | `assignmentId`, `fromDepartureId`, `toDepartureId` |
 | `departure.BookingFailed` | a booking could not be placed | `assignmentId`, `departureId`, `reason` (`DEPARTURE_CANCELLED`, `DEPARTURE_CLOSED`, `DEPARTURE_FULL`, `DEPARTURE_UNKNOWN`) |
 | `sortplan.SortPlanPublished` (subject `nodeId:date`, no consumer yet) | `PUT /sort-plans/{nodeId}/{date}` | `nodeId`, `date`, `revision`, `entries[{destinationStationNodeId, departureId, sortPosition}]` |
+| `misroute.PackageMisrouted` (subject `misrouteId`, no consumer yet) | a refused scan: `POST /containers/{containerId}/packages`, `POST /loads/{loadId}/packages` | `misrouteId`, `trackingNumber`, `nodeId`, `destinationStationNodeId`, then `containerId`, `containerStationNodeId` or `loadId`, `departureId`, `plannedDepartureId`, and `detectedAt` |
 | `container.ContainerClosed` (no consumer yet) | `POST /containers/{containerId}/closures` | `containerId`, `nodeId`, `kind`, `destinationStationNodeId`, `trackingNumbers[]`, `closedAt` |
 | `load.LoadDeparted` | `DispatchLoad` | `loadId`, `departureId`, `originNodeId`, `trackingNumbers[]`, `departedAt`, `departureKind`, `nodeType` |
 | `load.LoadArrived` | `ReceiveLoad` | `loadId`, `departureId`, `destinationNodeId`, `trackingNumbers[]`, `arrivedAt`, `departureKind`, `nodeType` |

@@ -14,11 +14,10 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/testing/pgtest"
 )
 
-// No problem type of this service is OUTCOME (ADR 0015): every use case refuses
-// before its first Save. The verdict is nevertheless implemented and proven on
-// Postgres with a handler that writes, marks the capture by hand and refuses,
-// so the first refusal that commits state gets its writes kept with the stored
-// answer instead of silently rolled back.
+// The OUTCOME verdict, proven on Postgres with a handler that writes, marks the
+// capture by hand and refuses: a refusal that commits state keeps its writes
+// with the stored answer. package-misrouted is the real one (ADR 0021,
+// misroute_integration_test.go).
 func TestAnOutcomeRefusalCommitsItsWritesWithItsStoredAnswer(t *testing.T) {
 	pool := pgtest.NewPool(t)
 	ctx := context.Background()

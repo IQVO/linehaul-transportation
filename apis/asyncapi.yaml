@@ -64,6 +64,8 @@ channels:
         $ref: '#/components/messages/SortPlanPublished'
       ContainerClosed:
         $ref: '#/components/messages/ContainerClosed'
+      PackageMisrouted:
+        $ref: '#/components/messages/PackageMisrouted'
   linehaulAnalytics:
     address: retailnetwork.linehaul-transportation.analytics
     title: linehaul-transportation analytics topic
@@ -122,8 +124,8 @@ operations:
   publishLinehaulEvents:
     action: send
     title: Publish linehaul-transportation integration events
-    summary: Publish the nine integration events through the transactional outbox.
-    description: The service sends DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived, BookingMoved, BookingFailed, SortPlanPublished and ContainerClosed to `retailnetwork.linehaul-transportation.events`. Consumers route on the full `type`.
+    summary: Publish the ten integration events through the transactional outbox.
+    description: The service sends DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived, BookingMoved, BookingFailed, SortPlanPublished, ContainerClosed and PackageMisrouted to `retailnetwork.linehaul-transportation.events`. Consumers route on the full `type`.
     tags:
     - name: linehaul-transportation
     channel:
@@ -138,6 +140,7 @@ operations:
     - $ref: '#/channels/linehaulEvents/messages/BookingFailed'
     - $ref: '#/channels/linehaulEvents/messages/SortPlanPublished'
     - $ref: '#/channels/linehaulEvents/messages/ContainerClosed'
+    - $ref: '#/channels/linehaulEvents/messages/PackageMisrouted'
   publishLinehaulAnalytics:
     action: send
     title: Publish linehaul-transportation analytics events
@@ -258,6 +261,37 @@ components:
             destinationStationNodeId: ds-1
             trackingNumbers: [TN1, TN2]
             closedAt: '2026-10-23T12:00:00Z'
+    PackageMisrouted:
+      name: PackageMisrouted
+      title: A scan was refused as a misroute
+      summary: A scan was refused as a misroute.
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted`; stream `events`; subject and key = misrouteId. Raised when AddPackage or AddPackageToContainer answers 409 package-misrouted (ADR 0021). The package was not added.'
+      x-no-consumer-reason: No context consumes misroutes yet (ADR 0021).
+      contentType: application/cloudevents+json
+      tags:
+      - name: misroute
+      payload:
+        $ref: '#/components/schemas/PackageMisroutedEvent'
+      examples:
+      - name: packageMisrouted
+        summary: A package was scanned into the cage of another station.
+        payload:
+          specversion: '1.0'
+          id: 6c1f4a2e-9b3d-4e7a-8c15-2f0a9d4b7e61
+          source: /retailnetwork/linehaul-transportation
+          type: com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted
+          subject: misroute-8d2a41f0
+          time: '2026-10-23T12:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:linehaul-transportation:events:PackageMisrouted:v1
+          data:
+            misrouteId: misroute-8d2a41f0
+            trackingNumber: TN1
+            nodeId: sc-1
+            destinationStationNodeId: ds-2
+            containerId: container-5b1c0e7a
+            containerStationNodeId: ds-1
+            detectedAt: '2026-10-23T12:00:00Z'
     SortPlanPublished:
       name: SortPlanPublished
       title: A sort plan was published or replaced
@@ -1128,6 +1162,42 @@ components:
             - destinationStationNodeId
             - trackingNumbers
             - closedAt
+    PackageMisroutedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            description: A scan into a container carries containerId and containerStationNodeId; a scan onto a load carries loadId, departureId and plannedDepartureId.
+            properties:
+              misrouteId:
+                type: string
+              trackingNumber:
+                type: string
+              nodeId:
+                type: string
+              destinationStationNodeId:
+                type: string
+              containerId:
+                type: string
+              containerStationNodeId:
+                type: string
+              loadId:
+                type: string
+              departureId:
+                type: string
+              plannedDepartureId:
+                type: string
+              detectedAt:
+                type: string
+                format: date-time
+            required:
+            - misrouteId
+            - trackingNumber
+            - nodeId
+            - destinationStationNodeId
+            - detectedAt
     SortPlanPublishedEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'

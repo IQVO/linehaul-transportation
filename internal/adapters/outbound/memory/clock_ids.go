@@ -7,6 +7,7 @@ import (
 
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 )
 
 // Clock is a settable ports.Clock.
@@ -39,12 +40,13 @@ func (c *Clock) Advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-// SequentialIDs is a ports.IDGenerator minting load-1, load-2, ... and
-// container-1, container-2, ...
+// SequentialIDs is a ports.IDGenerator minting load-1, load-2, ...,
+// container-1, ... and misroute-1, ...
 type SequentialIDs struct {
 	mu         sync.Mutex
 	loads      int
 	containers int
+	misroutes  int
 }
 
 // NewLoadID returns the next load id.
@@ -61,4 +63,12 @@ func (g *SequentialIDs) NewContainerID() container.ID {
 	defer g.mu.Unlock()
 	g.containers++
 	return container.ID(fmt.Sprintf("container-%d", g.containers))
+}
+
+// NewMisrouteID returns the next misroute id.
+func (g *SequentialIDs) NewMisrouteID() misroute.ID {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.misroutes++
+	return misroute.ID(fmt.Sprintf("misroute-%d", g.misroutes))
 }

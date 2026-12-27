@@ -17,3 +17,15 @@ type LoadMetrics interface {
 	// stable, low-cardinality slug.
 	LoadDispatchRejected(ctx context.Context, reason string)
 }
+
+// SortMetrics counts sort-centre work (ADR 0021). via is "container" or
+// "direct". A nil Deps.SortMetrics records nothing.
+type SortMetrics interface {
+	// Misrouted counts a scan refused as a misroute.
+	Misrouted(ctx context.Context, via string)
+	// PackagesLoaded counts n packages put onto a load.
+	PackagesLoaded(ctx context.Context, via string, n int)
+	// UnknownDestination counts a package accepted unchecked because its
+	// delivery station is not known.
+	UnknownDestination(ctx context.Context)
+}

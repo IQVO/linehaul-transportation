@@ -32,6 +32,9 @@ Source: `internal/adapters/outbound/telemetry/load_metrics.go`, `internal/adapte
 | Instrument | Type | Unit | Attributes | Emitted by | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `linehaul.loads.dispatched` | counter (int64) | `{load}` | `outcome` (`dispatched` or `rejected`); `reason` (a problem slug such as `illegal-transition` or `not-found`) only when `outcome=rejected` | `cmd/api` (meter scope `github.com/claudioed/linehaul-transportation`) | Every `DispatchLoad` attempt. A falling `dispatched` share with rising `illegal-transition` means operators try to dispatch loads that were never closed; rising `internal-error` means the service is failing. Prometheus name: `linehaul_loads_dispatched_total`. |
+| `linehaul.misroutes` | counter (int64) | `{scan}` | `via` (`container` or `direct`) | `cmd/api` | Scans refused as a misroute (ADR 0021). Prometheus name: `linehaul_misroutes_total`. |
+| `linehaul.packages.loaded` | counter (int64) | `{package}` | `via` (`container` or `direct`) | `cmd/api` | Packages put onto a load; the `container` share is the share loaded in a container. Prometheus name: `linehaul_packages_loaded_total`. |
+| `linehaul.packages.unknown_destination` | counter (int64) | `{package}` | - | `cmd/api` | Scans accepted unchecked because the delivery station is unknown. Prometheus name: `linehaul_packages_unknown_destination_total`. |
 | `http.server.request.duration` | histogram (float64) | `s` | `http.method`, `http.scheme`, `http.route` (the chi pattern, when matched) | all three binaries (`otelchimetric.NewServerRequestDuration`) | Duration of every HTTP request except `/healthz` and `/readyz`. Prometheus: `http_server_request_duration_seconds_*`. |
 | Go runtime metrics | gauges and counters | various | none | all three binaries (`runtime.Start`) | Goroutines, heap and GC from the OpenTelemetry Go runtime instrumentation. |
 

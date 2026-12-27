@@ -105,7 +105,12 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	app := buildApp(pool, cfg, logger, loadMetrics)
+	sortMetrics, err := telemetry.NewSortMetrics()
+	if err != nil {
+		return err
+	}
+
+	app := buildApp(pool, cfg, logger, loadMetrics, sortMetrics)
 	readiness := inboundhttp.NewReadiness(0, 0,
 		inboundhttp.Dependency{Name: "postgres", Check: pool.Ping},
 		inboundhttp.Dependency{Name: "kafka", Check: app.brokerCheck.Check},
@@ -149,7 +154,7 @@ type app struct {
 }
 
 // buildApp wires the adapters into the use cases and lists the background workers.
-func buildApp(pool *pgxpool.Pool, cfg config, logger *slog.Logger, metrics ports.LoadMetrics) *app {
+func buildApp(pool *pgxpool.Pool, cfg config, logger *slog.Logger, metrics ports.LoadMetrics, sortMetrics ports.SortMetrics) *app {
 	outboxRepo := postgres.NewOutboxRepo(pool)
 	service := usecases.New(usecases.Deps{
 		UoW: postgres.NewUnitOfWork(pool), Departures: postgres.NewDepartureRepo(pool), Schedules: postgres.NewScheduleRepo(pool),
@@ -157,7 +162,8 @@ func buildApp(pool *pgxpool.Pool, cfg config, logger *slog.Logger, metrics ports
 		Volumes: postgres.NewVolumeRepo(pool), Destinations: postgres.NewPackageDestinationRepo(pool),
 		SortPlans: postgres.NewSortPlanRepo(pool), Containers: postgres.NewContainerRepo(pool), Inbox: postgres.NewProcessedEventRepo(pool),
 		Outbox: postgres.NewEventOutbox(outboxRepo, wire.Encoder{NewID: uuid.NewString}),
-		Clock:  clock.System{}, IDs: ids.UUID{}, PackagesPerOrder: cfg.packagesPerOrder, Logger: logger, Metrics: metrics,
+		Clock:  clock.System{}, IDs: ids.UUID{}, PackagesPerOrder: cfg.packagesPerOrder, Logger: logger, Metrics: metrics, SortMetrics: sortMetrics,
+		Misroutes: postgres.NewMisrouteRepo(pool),
 	})
 	sink := outboundkafka.NewRelaySink(cfg.brokers)
 	relay := outboxrelay.NewOutboxRelay(outboxRepo, sink, logger,
