@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
@@ -72,6 +73,9 @@ var problemCatalogue = []struct {
 	{load.ErrPackageAlreadyLoaded, problem{http.StatusConflict, "package-already-loaded", "Package is already on an active load"}, replayRetryable},
 	{load.ErrLoadOverCapacity, problem{http.StatusConflict, "load-over-capacity", "Load is over capacity"}, replayFinal},
 	{load.ErrLoadAlreadyExists, problem{http.StatusConflict, "load-already-exists", "The departure already has a load"}, replayFinal},
+	{container.ErrNoSortPlanEntry, problem{http.StatusConflict, "no-sort-plan-entry", "No sort plan entry for the station"}, replayRetryable},
+	{container.ErrPackageAlreadyContained, problem{http.StatusConflict, "package-already-contained", "Package is already in an active container"}, replayRetryable},
+	{container.ErrContainerEmpty, problem{http.StatusConflict, "container-empty", "Container is empty"}, replayRetryable},
 	{shared.ErrIllegalTransition, problem{http.StatusConflict, "illegal-transition", "Illegal state transition"}, replayRetryable},
 	{ports.ErrConcurrentUpdate, problem{http.StatusConflict, "concurrent-update", "The resource was modified by another request; re-fetch it and retry"}, replayRetryable},
 }

@@ -17,16 +17,18 @@ info:
     description: Events raised by the Load aggregate.
   - name: sortplan
     description: Events raised by the SortPlan aggregate.
+  - name: container
+    description: Events raised by the Container aggregate.
   - name: consumed
     description: Events this context consumes from node-topology, order-sourcing and shipping-and-tracking.
   description: |-
     Event catalog for the **linehaul-transportation** bounded context of the retail network (logistics tier): the middle mile. It turns lane schedules and the declared cutoffs of vendor nodes into scheduled departures, keeps each departure's remaining capacity, builds loads of packages onto departures and reports when loads depart and arrive (ADR 0001, ADR 0002).
 
-    **Published.** Eleven events through a **transactional outbox** (the aggregate rows and the already-encoded events are written in ONE database transaction; an always-on relay drains them to Kafka, at-least-once, the CloudEvents `id` is stored with the outbox row). Eight are integration events on `retailnetwork.linehaul-transportation.events`; DepartureDeparted, DepartureArrived and LoadClosed are analytics-only and go ONLY to `retailnetwork.linehaul-transportation.analytics`. BookingMoved and BookingFailed are the events of gap G14 (contracts-delta E13); `departureKind` and `nodeType` on LoadDeparted and LoadArrived are gap G3 (E3). The types are catalogued in ADR 0004.
+    **Published.** Twelve events through a **transactional outbox** (the aggregate rows and the already-encoded events are written in ONE database transaction; an always-on relay drains them to Kafka, at-least-once, the CloudEvents `id` is stored with the outbox row). Nine are integration events on `retailnetwork.linehaul-transportation.events`; DepartureDeparted, DepartureArrived and LoadClosed are analytics-only and go ONLY to `retailnetwork.linehaul-transportation.analytics`. BookingMoved and BookingFailed are the events of gap G14 (contracts-delta E13); `departureKind` and `nodeType` on LoadDeparted and LoadArrived are gap G3 (E3). The types are catalogued in ADR 0004.
 
     **Consumed.** Thirteen events from three topics, each under its own mandatory consumer group, idempotent on the CloudEvents `id` (inbox), dispatched on the full `type`, decoded tolerantly (ADR 0003).
 
-    **Envelope (mandatory).** CloudEvents 1.0, structured content mode, Kafka header `content-type: application/cloudevents+json; charset=UTF-8`. `specversion`, `id`, `source` (`/retailnetwork/linehaul-transportation`), `type`, `subject` (the aggregate root id), `time`, `datacontenttype` (`application/json`) and `dataschema` (`urn:retailnetwork:linehaul-transportation:<events|analytics>:<EventName>:v1`) are all required. Kafka key = the subject, so one aggregate's events stay ordered on one partition. Type = `com.retailnetwork.logistics.linehaul-transportation.<entity>.<EventName>` with entity `departure`, `load` or `sortplan`. A breaking payload change is a new `.v2` type, never a mutation.
+    **Envelope (mandatory).** CloudEvents 1.0, structured content mode, Kafka header `content-type: application/cloudevents+json; charset=UTF-8`. `specversion`, `id`, `source` (`/retailnetwork/linehaul-transportation`), `type`, `subject` (the aggregate root id), `time`, `datacontenttype` (`application/json`) and `dataschema` (`urn:retailnetwork:linehaul-transportation:<events|analytics>:<EventName>:v1`) are all required. Kafka key = the subject, so one aggregate's events stay ordered on one partition. Type = `com.retailnetwork.logistics.linehaul-transportation.<entity>.<EventName>` with entity `departure`, `load`, `container` or `sortplan`. A breaking payload change is a new `.v2` type, never a mutation.
 
     **Conventions.** `data` is camelCase; instants are RFC 3339 UTC; ids are strings; optional fields are omitted when absent (never null); arrays are always present.
 servers:
@@ -42,7 +44,7 @@ channels:
   linehaulEvents:
     address: retailnetwork.linehaul-transportation.events
     title: linehaul-transportation integration topic
-    description: This service's integration topic. Written by the outbox relay; key = subject (departureId, loadId or nodeId:date). Every message carries the CloudEvents content-type header. Dispatch on the full `type`, ignore unknown types, dedupe on `id`.
+    description: This service's integration topic. Written by the outbox relay; key = subject (departureId, loadId, containerId or nodeId:date). Every message carries the CloudEvents content-type header. Dispatch on the full `type`, ignore unknown types, dedupe on `id`.
     messages:
       DepartureScheduled:
         $ref: '#/components/messages/DepartureScheduled'
@@ -60,6 +62,8 @@ channels:
         $ref: '#/components/messages/BookingFailed'
       SortPlanPublished:
         $ref: '#/components/messages/SortPlanPublished'
+      ContainerClosed:
+        $ref: '#/components/messages/ContainerClosed'
   linehaulAnalytics:
     address: retailnetwork.linehaul-transportation.analytics
     title: linehaul-transportation analytics topic
@@ -116,8 +120,8 @@ operations:
   publishLinehaulEvents:
     action: send
     title: Publish linehaul-transportation integration events
-    summary: Publish the eight integration events through the transactional outbox.
-    description: The service sends DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived, BookingMoved, BookingFailed and SortPlanPublished to `retailnetwork.linehaul-transportation.events`. Consumers route on the full `type`.
+    summary: Publish the nine integration events through the transactional outbox.
+    description: The service sends DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived, BookingMoved, BookingFailed, SortPlanPublished and ContainerClosed to `retailnetwork.linehaul-transportation.events`. Consumers route on the full `type`.
     tags:
     - name: linehaul-transportation
     channel:
@@ -131,6 +135,7 @@ operations:
     - $ref: '#/channels/linehaulEvents/messages/BookingMoved'
     - $ref: '#/channels/linehaulEvents/messages/BookingFailed'
     - $ref: '#/channels/linehaulEvents/messages/SortPlanPublished'
+    - $ref: '#/channels/linehaulEvents/messages/ContainerClosed'
   publishLinehaulAnalytics:
     action: send
     title: Publish linehaul-transportation analytics events
@@ -189,6 +194,36 @@ operations:
     - $ref: '#/channels/shippingAndTrackingEvents/messages/LabelVoided'
 components:
   messages:
+    ContainerClosed:
+      name: ContainerClosed
+      title: A container was closed with its manifest
+      summary: A container was closed with its manifest.
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed`; stream `events`; subject and key = containerId. Raised by CloseContainer (ADR 0021).'
+      x-no-consumer-reason: No context consumes containers yet (ADR 0021).
+      contentType: application/cloudevents+json
+      tags:
+      - name: container
+      payload:
+        $ref: '#/components/schemas/ContainerClosedEvent'
+      examples:
+      - name: containerClosed
+        summary: A cage was closed.
+        payload:
+          specversion: '1.0'
+          id: 2b7e1d90-4c3a-4f1e-8a55-9d0c6e2f1a34
+          source: /retailnetwork/linehaul-transportation
+          type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed
+          subject: container-5b1c0e7a
+          time: '2026-10-23T12:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:linehaul-transportation:events:ContainerClosed:v1
+          data:
+            containerId: container-5b1c0e7a
+            nodeId: sc-1
+            kind: CAGE
+            destinationStationNodeId: ds-1
+            trackingNumbers: [TN1, TN2]
+            closedAt: '2026-10-23T12:00:00Z'
     SortPlanPublished:
       name: SortPlanPublished
       title: A sort plan was published or replaced
@@ -996,6 +1031,37 @@ components:
             - capacityPackages
             - bookedPackages
             - remainingPackages
+    ContainerClosedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            properties:
+              containerId:
+                type: string
+              nodeId:
+                type: string
+              kind:
+                type: string
+                enum: [BAG, CAGE, PALLET]
+              destinationStationNodeId:
+                type: string
+              trackingNumbers:
+                type: array
+                items:
+                  type: string
+              closedAt:
+                type: string
+                format: date-time
+            required:
+            - containerId
+            - nodeId
+            - kind
+            - destinationStationNodeId
+            - trackingNumbers
+            - closedAt
     SortPlanPublishedEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'

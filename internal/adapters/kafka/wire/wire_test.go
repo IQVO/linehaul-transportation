@@ -11,6 +11,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/linehaul-transportation/internal/adapters/kafka/wire"
 	"github.com/claudioed/linehaul-transportation/internal/application/outbox"
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
@@ -61,6 +62,9 @@ var cases = []struct {
 	{"SortPlanPublished", sortplan.SortPlanPublished{Header: hdr, NodeID: "n-sc", Date: "2026-10-23",
 		Entries: []sortplan.Entry{{StationNodeID: "n-ds", DepartureID: "dep-1", SortPosition: "A-1"}}},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished", "n-sc:2026-10-23"},
+	{"ContainerClosed", container.ContainerClosed{Header: hdr, ContainerID: "container-1", NodeID: "n-sc", Kind: container.KindCage,
+		StationNodeID: "n-ds", TrackingNumbers: []string{"TN1", "TN2"}, ClosedAt: at.In(saoPau)},
+		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed", "container-1"},
 	{"BookingMoved", volume.BookingMoved{Header: hdr, AssignmentID: "asg-1", FromDepartureID: "dep-1", ToDepartureID: "dep-2"},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved", "dep-2"},
 	{"BookingFailed", volume.BookingFailed{Header: hdr, AssignmentID: "asg-1", DepartureID: "dep-1", Reason: volume.ReasonDepartureFull},

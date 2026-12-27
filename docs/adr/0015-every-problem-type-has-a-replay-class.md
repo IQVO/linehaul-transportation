@@ -112,6 +112,9 @@ dedupe of migration 0002 and `load_packages`, which `LoadRepo.Save` rewrites fro
 | `package-already-loaded` | RETRYABLE | 409 | `Load.AddPackage` 132-133 over `FindActiveByTracking` (`loads.go` 75) and the partial unique index `load_packages_active_tracking_key ... WHERE active` (`0001` line 72; `active` is OPEN or CLOSED, `load.go` 184, `load_repository.go` 110): dispatching the other load frees the tracking number, so the same request passes afterwards (J7, `TestPackageAlreadyLoadedIsReleasedWhenTheOtherLoadDeparts`) |
 | `node-not-sortation-center` | RETRYABLE | 422 | added by ADR 0021: the node type is a node-topology fact delivered by a consumer. Answered only by the unkeyed `PUT /sort-plans/{nodeId}/{date}` |
 | `departure-not-at-node` | RETRYABLE | 422 | added by ADR 0021, same unkeyed route: when unsure RETRYABLE |
+| `no-sort-plan-entry` | RETRYABLE | 409 | added by ADR 0021: the planner publishes a plan and the same `POST /containers` passes |
+| `package-already-contained` | RETRYABLE | 409 | added by ADR 0021: the other container releases the package |
+| `container-empty` | RETRYABLE | 409 | added by ADR 0021: another request scans a package into the container |
 | `lane-closed` | RETRYABLE | 409 | `Departure.Schedule` 77-78 over the lane view's `Open` (`generate.go` 136): a lane reopens. No keyed route reaches it today (only the horizon roll does); it is classed because the catalogue maps it and the writer would mark it (J8) |
 
 Problems the capture never holds (not catalogue entries, never stored): `idempotency-key-required` and `idempotency-key-invalid`
@@ -168,3 +171,5 @@ the unkeyed `GET /departures`. 14 distinct slugs in 14 catalogue entries: 7 FINA
 
 Added by ADR 0021 (2026-12-26): `node-not-sortation-center` and `departure-not-at-node` (the table above has 16 entries; the counts
 in the text above describe the catalogue at the time of this decision).
+
+Added by ADR 0021, containers: `no-sort-plan-entry`, `package-already-contained` and `container-empty` (19 entries).

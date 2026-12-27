@@ -10,6 +10,7 @@ import (
 
 	"github.com/claudioed/linehaul-transportation/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/linehaul-transportation/internal/application/outbox"
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
@@ -109,6 +110,8 @@ func dataOf(ev shared.Event) (any, error) {
 	case load.LoadArrived:
 		return loadArrived{string(e.LoadID), string(e.DepartureID), e.DestinationNodeID, strs(e.TrackingNumbers),
 			utc(e.ArrivedAt), string(e.DepartureKind), string(e.NodeType)}, nil
+	case container.ContainerClosed:
+		return containerClosedData(e), nil
 	case sortplan.SortPlanPublished:
 		return sortPlanData(e), nil
 	case volume.BookingMoved:

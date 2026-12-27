@@ -20,7 +20,7 @@ linehaul-transportation publishes and the list of the types it consumes.
 - `specversion` `1.0`; `id` a UUID persisted with the outbox row (stable across
   relay retries; consumers dedupe on it); `source`
   `/retailnetwork/linehaul-transportation`; `subject` the aggregate root id
-  (`departureId` or `loadId`; for `BookingMoved` the `toDepartureId`); `time` the
+  (`departureId`, `loadId` or `containerId`; for `BookingMoved` the `toDepartureId`); `time` the
   instant the change was committed, in UTC; `datacontenttype`
   `application/json`; `dataschema`
   `urn:retailnetwork:linehaul-transportation:<events|analytics>:<EventName>:v1`.
@@ -31,7 +31,7 @@ linehaul-transportation publishes and the list of the types it consumes.
   arrays are always present; instants are RFC 3339 UTC.
 - Built and decoded only through `internal/adapters/kafka/cloudevents`.
 - `<entity>` is the raising aggregate, lowercase, no separators: `departure`,
-  `load` or `sortplan` (whose subject is `nodeId:date`, ADR 0021). Tier is `logistics`.
+  `load`, `container` or `sortplan` (whose subject is `nodeId:date`, ADR 0021). Tier is `logistics`.
 
 ### Published types
 
@@ -50,6 +50,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.load.LoadArrived strea
 type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished stream: events
+type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed stream: events
 ```
 
 | Event | Subject / key | Raised when | `data` |
@@ -63,6 +64,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPubli
 | `LoadDeparted` | `loadId` | DispatchLoad is saved | `{loadId, departureId, originNodeId, trackingNumbers, departedAt, departureKind, nodeType}` |
 | `LoadArrived` | `loadId` | ReceiveLoad is saved | `{loadId, departureId, destinationNodeId, trackingNumbers, arrivedAt, departureKind, nodeType}` |
 | `SortPlanPublished` | `nodeId:date` | a sort plan is published or replaced (ADR 0021); no consumer yet | `{nodeId, date, revision, entries: [{destinationStationNodeId, departureId, sortPosition}]}` |
+| `ContainerClosed` | `containerId` | CloseContainer is saved (ADR 0021); no consumer yet | `{containerId, nodeId, kind, destinationStationNodeId, trackingNumbers, closedAt}` |
 | `BookingMoved` | `toDepartureId` | an assignment is rebooked on the next departure | `{assignmentId, fromDepartureId, toDepartureId}` |
 | `BookingFailed` | `departureId` | no departure can hold the assignment | `{assignmentId, departureId, reason}` |
 

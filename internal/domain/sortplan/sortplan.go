@@ -155,6 +155,16 @@ func (p *Plan) published(now time.Time) []shared.Event {
 	}}
 }
 
+// EntryFor returns the entry of a delivery station, if the plan has one.
+func (p *Plan) EntryFor(stationNodeID string) (Entry, bool) {
+	for _, e := range p.entries {
+		if e.StationNodeID == stationNodeID {
+			return e, true
+		}
+	}
+	return Entry{}, false
+}
+
 // Version returns the revision, the optimistic-lock version of the plan.
 func (p *Plan) Version() int64 { return p.revision }
 

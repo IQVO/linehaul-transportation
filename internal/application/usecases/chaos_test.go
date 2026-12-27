@@ -9,6 +9,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
 	"github.com/claudioed/linehaul-transportation/internal/application/repository"
 	"github.com/claudioed/linehaul-transportation/internal/application/usecases"
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
@@ -278,6 +279,32 @@ func (r cSortPlans) Save(ctx context.Context, p *sortplan.Plan) error {
 	return r.in.Save(ctx, p)
 }
 
+type cContainers struct {
+	in ports.ContainerRepository
+	c  *chaos
+}
+
+func (r cContainers) Get(ctx context.Context, id container.ID) (*container.Container, error) {
+	if err := r.c.hit(); err != nil {
+		return nil, err
+	}
+	return r.in.Get(ctx, id)
+}
+
+func (r cContainers) FindActiveByTracking(ctx context.Context, tn string) (container.ID, error) {
+	if err := r.c.hit(); err != nil {
+		return "", err
+	}
+	return r.in.FindActiveByTracking(ctx, tn)
+}
+
+func (r cContainers) Save(ctx context.Context, x *container.Container) error {
+	if err := r.c.hit(); err != nil {
+		return err
+	}
+	return r.in.Save(ctx, x)
+}
+
 type cInbox struct {
 	in ports.ProcessedEvents
 	c  *chaos
@@ -308,6 +335,7 @@ func chaosDeps(c *chaos) func(*usecases.Deps) {
 		d.Nodes, d.Lanes, d.Volumes = cNodes{d.Nodes, c}, cLanes{d.Lanes, c}, cVolumes{d.Volumes, c}
 		d.Destinations = cDestinations{d.Destinations, c}
 		d.SortPlans = cSortPlans{d.SortPlans, c}
+		d.Containers = cContainers{d.Containers, c}
 		d.Inbox, d.Outbox = cInbox{d.Inbox, c}, cOutbox{d.Outbox, c}
 	}
 }
@@ -363,6 +391,10 @@ func chaosScenarios() []scenario {
 			_, err := e.svc.GetSortPlan(e.ctx, "n-sc", "2026-10-23")
 			return err
 		}},
+		{"open container", containerWorld, func(e *env) error { _, err := openCage(e); return err }},
+		{"scan into container", cageOpened, func(e *env) error { _, err := e.svc.AddPackageToContainer(e.ctx, "container-1", "TN1"); return err }},
+		{"close container", cageFilled, func(e *env) error { _, err := e.svc.CloseContainer(e.ctx, "container-1"); return err }},
+		{"get container", cageFilled, func(e *env) error { _, err := e.svc.GetContainer(e.ctx, "container-1"); return err }},
 		{"list", two, func(e *env) error { _, err := e.svc.ListDepartures(e.ctx, usecases.ListDeparturesQuery{}); return err }},
 		{"get", two, func(e *env) error { _, err := e.svc.GetDeparture(e.ctx, "dep-1"); return err }},
 		{"change capacity", two, func(e *env) error { _, err := e.svc.ChangeDepartureCapacity(e.ctx, "dep-1", 7); return err }},
