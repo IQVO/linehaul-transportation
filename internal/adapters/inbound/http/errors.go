@@ -8,6 +8,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
@@ -77,6 +78,7 @@ var problemCatalogue = []struct {
 	{container.ErrPackageAlreadyContained, problem{http.StatusConflict, "package-already-contained", "Package is already in an active container"}, replayRetryable},
 	{container.ErrContainerEmpty, problem{http.StatusConflict, "container-empty", "Container is empty"}, replayRetryable},
 	{container.ErrDestinationMismatch, problem{http.StatusConflict, "container-destination-mismatch", "The load does not serve the container's station"}, replayRetryable},
+	{misroute.ErrPackageMisrouted, problem{http.StatusConflict, "package-misrouted", "Package is misrouted"}, replayOutcome},
 	{shared.ErrIllegalTransition, problem{http.StatusConflict, "illegal-transition", "Illegal state transition"}, replayRetryable},
 	{ports.ErrConcurrentUpdate, problem{http.StatusConflict, "concurrent-update", "The resource was modified by another request; re-fetch it and retry"}, replayRetryable},
 }

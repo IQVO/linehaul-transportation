@@ -20,7 +20,7 @@ linehaul-transportation publishes and the list of the types it consumes.
 - `specversion` `1.0`; `id` a UUID persisted with the outbox row (stable across
   relay retries; consumers dedupe on it); `source`
   `/retailnetwork/linehaul-transportation`; `subject` the aggregate root id
-  (`departureId`, `loadId` or `containerId`; for `BookingMoved` the `toDepartureId`); `time` the
+  (`departureId`, `loadId`, `containerId` or `misrouteId`; for `BookingMoved` the `toDepartureId`); `time` the
   instant the change was committed, in UTC; `datacontenttype`
   `application/json`; `dataschema`
   `urn:retailnetwork:linehaul-transportation:<events|analytics>:<EventName>:v1`.
@@ -31,7 +31,7 @@ linehaul-transportation publishes and the list of the types it consumes.
   arrays are always present; instants are RFC 3339 UTC.
 - Built and decoded only through `internal/adapters/kafka/cloudevents`.
 - `<entity>` is the raising aggregate, lowercase, no separators: `departure`,
-  `load`, `container` or `sortplan` (whose subject is `nodeId:date`, ADR 0021). Tier is `logistics`.
+  `load`, `container`, `misroute` or `sortplan` (whose subject is `nodeId:date`, ADR 0021). Tier is `logistics`.
 
 ### Published types
 
@@ -52,6 +52,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFaile
 type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoaded stream: analytics
+type: com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted stream: events
 ```
 
 | Event | Subject / key | Raised when | `data` |
@@ -67,6 +68,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoa
 | `SortPlanPublished` | `nodeId:date` | a sort plan is published or replaced (ADR 0021); no consumer yet | `{nodeId, date, revision, entries: [{destinationStationNodeId, departureId, sortPosition}]}` |
 | `ContainerClosed` | `containerId` | CloseContainer is saved (ADR 0021); no consumer yet | `{containerId, nodeId, kind, destinationStationNodeId, trackingNumbers, closedAt}` |
 | `ContainerLoaded` | `containerId` | LoadContainer is saved (ADR 0021); analytics only | `{containerId, loadId, departureId, nodeId, destinationStationNodeId, packageCount, loadedAt}` |
+| `PackageMisrouted` | `misrouteId` | a scan is refused as a misroute (ADR 0021); no consumer yet | `{misrouteId, trackingNumber, nodeId, destinationStationNodeId, containerId?, containerStationNodeId?, loadId?, departureId?, plannedDepartureId?, detectedAt}` |
 | `BookingMoved` | `toDepartureId` | an assignment is rebooked on the next departure | `{assignmentId, fromDepartureId, toDepartureId}` |
 | `BookingFailed` | `departureId` | no departure can hold the assignment | `{assignmentId, departureId, reason}` |
 

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-11-20). Supersedes the sentence "a 4xx rolls them back to the savepoint but is stored (a repeat answers the same)" of
+Accepted (2026-11-20). Decision 6 amended 2026-12-27 by ADR 0021: `package-misrouted` is OUTCOME (see the note at the end). Supersedes the sentence "a 4xx rolls them back to the savepoint but is stored (a repeat answers the same)" of
 ADR 0006 point 5 and its Consequences ("A 4xx is replayed too"), the matching "a repeat of the same request replays the first
 response" of the `Idempotency-Key` text of `apis/openapi.yaml` (the Decision text of those records is not rewritten: each carries
 a dated pointer here). Adopts the fleet rule decided by the owner on 2026-11-18 (`.claude/rules/fleet/idempotency-and-outbox.md`,
@@ -116,6 +116,7 @@ dedupe of migration 0002 and `load_packages`, which `LoadRepo.Save` rewrites fro
 | `package-already-contained` | RETRYABLE | 409 | added by ADR 0021: the other container releases the package |
 | `container-empty` | RETRYABLE | 409 | added by ADR 0021: another request scans a package into the container |
 | `container-destination-mismatch` | RETRYABLE | 409 | added by ADR 0021: the planner republishes the sort plan and the same `POST /loads/{loadId}/containers` passes |
+| `package-misrouted` | OUTCOME | 409 | added by ADR 0021: the refused scan commits its `Misroute` row and `PackageMisrouted` (`Service.write`, `recordMisroute`) before any other write of the use case; a repeat under the same key replays the stored 409 and records nothing new |
 | `lane-closed` | RETRYABLE | 409 | `Departure.Schedule` 77-78 over the lane view's `Open` (`generate.go` 136): a lane reopens. No keyed route reaches it today (only the horizon roll does); it is classed because the catalogue maps it and the writer would mark it (J8) |
 
 Problems the capture never holds (not catalogue entries, never stored): `idempotency-key-required` and `idempotency-key-invalid`
@@ -174,3 +175,7 @@ Added by ADR 0021 (2026-12-26): `node-not-sortation-center` and `departure-not-a
 in the text above describe the catalogue at the time of this decision).
 
 Added by ADR 0021, containers: `no-sort-plan-entry`, `package-already-contained` and `container-empty` (19 entries).
+
+Amended by ADR 0021, misroutes (2026-12-27): decision 6 and J9 above (no OUTCOME type exists, and none can) no longer hold.
+`package-misrouted` is OUTCOME (20 entries). The use case runs its unit of work to success, committing the record and the event,
+and only then returns the refusal; the middleware's OUTCOME verdict keeps those writes with the stored answer.

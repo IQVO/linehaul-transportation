@@ -61,7 +61,7 @@ Source: `internal/adapters/kafka/wire/wire.go`, `apis/asyncapi.yaml`. The full c
 
 | Topic | Events |
 | --- | --- |
-| `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` |
+| `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived`, `PackageMisrouted` |
 | `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded` |
 
 Delivery is at-least-once with a stable event id (ADR 0005); events of one aggregate are keyed by it, so they stay ordered per partition unless a row

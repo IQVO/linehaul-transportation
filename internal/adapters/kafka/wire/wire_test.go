@@ -14,6 +14,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
@@ -68,6 +69,12 @@ var cases = []struct {
 	{"ContainerLoaded", container.ContainerLoaded{Header: hdr, ContainerID: "container-1", LoadID: "load-1", DepartureID: "dep-1",
 		NodeID: "n-sc", StationNodeID: "n-ds", PackageCount: 2, LoadedAt: at.In(saoPau)},
 		wire.AnalyticsTopic, "com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoaded", "container-1"},
+	{"PackageMisrouted", misroute.PackageMisrouted{Header: hdr, MisrouteID: "misroute-1", Scan: misroute.Scan{TrackingNumber: "TN1",
+		NodeID: "n-sc", StationNodeID: "n-ds2", ContainerID: "container-1", ContainerStationNodeID: "n-ds"}},
+		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted", "misroute-1"},
+	{"PackageMisroutedOnALoad", misroute.PackageMisrouted{Header: hdr, MisrouteID: "misroute-2", Scan: misroute.Scan{TrackingNumber: "TN1",
+		NodeID: "n-sc", StationNodeID: "n-ds2", LoadID: "load-1", DepartureID: "dep-1", DepartureDestinationNodeID: "n-ds", PlannedDepartureID: "dep-2"}},
+		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.misroute.PackageMisrouted", "misroute-2"},
 	{"BookingMoved", volume.BookingMoved{Header: hdr, AssignmentID: "asg-1", FromDepartureID: "dep-1", ToDepartureID: "dep-2"},
 		wire.EventsTopic, "com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved", "dep-2"},
 	{"BookingFailed", volume.BookingFailed{Header: hdr, AssignmentID: "asg-1", DepartureID: "dep-1", Reason: volume.ReasonDepartureFull},

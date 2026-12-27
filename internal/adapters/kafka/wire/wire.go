@@ -13,6 +13,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 	"github.com/claudioed/linehaul-transportation/internal/domain/sortplan"
 	"github.com/claudioed/linehaul-transportation/internal/domain/volume"
@@ -114,6 +115,8 @@ func dataOf(ev shared.Event) (any, error) {
 		return containerClosedData(e), nil
 	case container.ContainerLoaded:
 		return containerLoadedData(e), nil
+	case misroute.PackageMisrouted:
+		return misroutedData(e), nil
 	case sortplan.SortPlanPublished:
 		return sortPlanData(e), nil
 	case volume.BookingMoved:

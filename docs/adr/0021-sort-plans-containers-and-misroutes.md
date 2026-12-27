@@ -5,7 +5,7 @@
 Accepted (2026-12-25). Decisions 2 and 6 are built with this ADR; decision 3 and the `SortPlanPublished` part of decision 7 (migration
 `0006_sort_plans`) followed; the container part of decisions 4 and 7 (open, scan, close with manifest,
 `ContainerClosed`, migration `0007_containers`) came next, then loading a container (`ContainerLoaded`, migration
-`0008_load_containers`). Decision 5 and `PackageMisrouted` arrive in a later change.
+`0008_load_containers`), and last decision 5 (`PackageMisrouted`, migration `0009_misroutes`).
 
 ## Context
 
@@ -24,7 +24,7 @@ delivery station as `destinationStationNodeId` (shipping-and-tracking ADR 0019);
 3. A sort plan per sort node and local date maps each station to one departure and a sort position. It is replaced whole.
 4. A container (BAG, CAGE, PALLET) has one destination station, is closed with a manifest and loaded whole onto a load, all
    packages or none. It is internal: `LoadDeparted` and `LoadArrived` keep the flat package list.
-5. A misroute is refused with 409 `package-misrouted` and recorded: the first OUTCOME problem type, which will amend ADR 0015
+5. A misroute is refused with 409 `package-misrouted` and recorded: the first OUTCOME problem type, which amends ADR 0015
    decision 6. Direct package scans on loads and scans into containers are both checked, only where a plan exists.
 6. Without a sort plan every behaviour is as before.
 7. New events `SortPlanPublished`, `ContainerClosed`, `ContainerLoaded` (analytics) and `PackageMisrouted`; the catalogue of
@@ -35,7 +35,7 @@ Containers (first part of decision 4):
 - Opening needs an entry for the station in the node's sort plan of **today**, in the node's time zone.
 - A package is in at most one OPEN or CLOSED container (partial unique index), and a package on an OPEN or CLOSED load is
   not put into a container (`package-already-loaded`).
-- Scanning checks no destination yet: the misroute check of decision 5 adds it.
+- Scanning checks the destination of the package (below).
 
 Loading a container (the rest of decision 4):
 
@@ -49,6 +49,21 @@ Loading a container (the rest of decision 4):
   included; only a race between a scan into a container and a scan onto a load leads there) add nothing.
 - The container becomes LOADED and no longer holds its packages: at the next sort centre they are scanned again.
 - A direct scan onto a load of a package in an OPEN or CLOSED container is `package-already-contained`.
+
+Misroutes (decision 5):
+
+- A scan into a container is a misroute when the package's station is known and is not the container's.
+- A direct scan onto a load is a misroute when the origin node's sort plan of the departure's local date maps the package's
+  station to another departure and the load does not end at that station. No plan, no entry, no node view or no usable time
+  zone means no check; no new error is introduced on those paths.
+- The checks run after the existing ones of the scan (state, repeat, `package-already-contained`, `package-already-loaded`,
+  `load-over-capacity`) and before the booking. A repeated scan of a package already there is not checked again.
+- Loading a whole container is not checked per package: its station is checked against the route
+  (`container-destination-mismatch`).
+- The use case commits the `Misroute` row and `PackageMisrouted` in the unit of work, then returns the refusal. Under an
+  `Idempotency-Key` the 409 is stored, so a repeat records nothing; a new key is a new scan and a new misroute.
+- Counters: `linehaul.misroutes` and `linehaul.packages.loaded` (attribute `via` = `container` or `direct`), and
+  `linehaul.packages.unknown_destination` (accepted scans that a check would have covered had the station been known).
 
 ## Consequences
 

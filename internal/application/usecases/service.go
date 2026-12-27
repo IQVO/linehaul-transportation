@@ -12,6 +12,7 @@ import (
 	"log/slog"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/ports"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 )
 
@@ -34,10 +35,12 @@ type Deps struct {
 	SortPlans ports.SortPlanRepository
 	// Containers holds the containers built at sortation centers.
 	Containers ports.ContainerRepository
-	Inbox      ports.ProcessedEvents
-	Outbox     ports.EventOutbox
-	Clock      ports.Clock
-	IDs        ports.IDGenerator
+	// Misroutes records the scans refused as misroutes.
+	Misroutes ports.MisrouteRepository
+	Inbox     ports.ProcessedEvents
+	Outbox    ports.EventOutbox
+	Clock     ports.Clock
+	IDs       ports.IDGenerator
 	// PackagesPerOrder converts the order cap of a pickup into packages (ADR
 	// 0002 A9). Zero means 1.
 	PackagesPerOrder int
@@ -46,6 +49,8 @@ type Deps struct {
 	// Metrics records the business outcome of each load dispatch; nil records
 	// nothing, so unit tests need no wiring.
 	Metrics ports.LoadMetrics
+	// SortMetrics counts sort-centre work; nil records nothing.
+	SortMetrics ports.SortMetrics
 }
 
 // Service is the application layer of linehaul-transportation.
@@ -65,15 +70,27 @@ func New(deps Deps) *Service {
 }
 
 // write runs fn in one unit of work and appends the events it returns to the
-// outbox in the same transaction.
+// outbox in the same transaction. A misroute refusal of fn is the one error
+// that commits: the Misroute and PackageMisrouted are recorded, then the
+// refusal is returned (ADR 0021). fn returns it before it saves anything.
 func (s *Service) write(ctx context.Context, fn func(ctx context.Context) ([]shared.Event, error)) error {
-	return s.UoW.Do(ctx, func(ctx context.Context) error {
+	var refused *misroute.RefusalError
+	err := s.UoW.Do(ctx, func(ctx context.Context) error {
+		refused = nil
 		evs, err := fn(ctx)
+		if errors.As(err, &refused) {
+			evs, err = s.recordMisroute(ctx, refused)
+		}
 		if err != nil {
 			return err
 		}
 		return s.Outbox.Append(ctx, evs...)
 	})
+	if err != nil || refused == nil {
+		return err
+	}
+	s.countMisroute(ctx, refused)
+	return refused
 }
 
 // consume runs fn as the effect of one consumed event: the CloudEvents id is

@@ -21,6 +21,7 @@ import (
 	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
+	"github.com/claudioed/linehaul-transportation/internal/domain/misroute"
 	"github.com/claudioed/linehaul-transportation/internal/domain/network"
 	"github.com/claudioed/linehaul-transportation/internal/domain/schedule"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
@@ -138,6 +139,15 @@ type ContainerRepository interface {
 	Save(ctx context.Context, c *container.Container) error
 }
 
+// MisrouteRepository stores the refused scans (ADR 0021). A record is written
+// once.
+type MisrouteRepository interface {
+	// Get returns the misroute, or ErrNotFound.
+	Get(ctx context.Context, id misroute.ID) (misroute.Misroute, error)
+	// Save inserts the misroute; an id already stored is ErrConcurrentUpdate.
+	Save(ctx context.Context, m misroute.Misroute) error
+}
+
 // PackageDestinations is the local copy of the delivery station of each
 // package, keyed by tracking number (ADR 0021). A package without a row has an
 // unknown destination. A single consumer writes it: plain upserts.
@@ -186,8 +196,10 @@ type Clock interface {
 	Now() time.Time
 }
 
-// IDGenerator mints the opaque ids of new loads and containers.
+// IDGenerator mints the opaque ids of new loads, containers and
+// misroutes.
 type IDGenerator interface {
 	NewLoadID() load.ID
 	NewContainerID() container.ID
+	NewMisrouteID() misroute.ID
 }

@@ -25,6 +25,7 @@ type Fixture struct {
 	Destinations ports.PackageDestinations
 	SortPlans    ports.SortPlanRepository
 	Containers   ports.ContainerRepository
+	Misroutes    ports.MisrouteRepository
 	Inbox        ports.ProcessedEvents
 	Outbox       ports.EventOutbox
 	UoW          ports.UnitOfWork
@@ -56,6 +57,7 @@ func Run(t *testing.T, factory Factory) {
 		{"PackageDestinations", destinationCases},
 		{"SortPlan", sortPlanCases},
 		{"Container", containerCases},
+		{"Misroute", misrouteCases},
 		{"Inbox", inboxCases},
 		{"UnitOfWork", unitOfWorkCases},
 	}

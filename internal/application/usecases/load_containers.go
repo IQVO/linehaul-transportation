@@ -16,7 +16,9 @@ import (
 // every package or none, booked at once on a LINEHAUL or AIR departure. A
 // container already on the load changes nothing.
 func (s *Service) LoadContainer(ctx context.Context, loadID, containerID string) (views.Load, error) {
+	loaded := 0
 	v, err := s.withLoad(ctx, loadID, func(ctx context.Context, l *load.Load, d *departure.Departure) ([]shared.Event, []shared.Event, error) {
+		loaded = 0 // a retried unit starts over
 		if l.HasContainer(containerID) {
 			return nil, nil, nil
 		}
@@ -39,10 +41,14 @@ func (s *Service) LoadContainer(ctx context.Context, loadID, containerID string)
 		if err != nil {
 			return nil, nil, err
 		}
+		loaded = len(c.TrackingNumbers())
 		return cevs, devs, s.Containers.Save(ctx, c)
 	})
 	if err != nil {
 		return views.Load{}, err
+	}
+	if loaded > 0 {
+		s.sortMetrics().PackagesLoaded(ctx, viaContainer, loaded)
 	}
 	return v, nil
 }

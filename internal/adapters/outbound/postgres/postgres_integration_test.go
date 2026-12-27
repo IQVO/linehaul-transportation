@@ -30,6 +30,7 @@ func newFixture(pool *pgxpool.Pool) repocontract.Fixture {
 		Destinations: postgres.NewPackageDestinationRepo(pool),
 		SortPlans:    postgres.NewSortPlanRepo(pool),
 		Containers:   postgres.NewContainerRepo(pool),
+		Misroutes:    postgres.NewMisrouteRepo(pool),
 		Inbox:        postgres.NewProcessedEventRepo(pool),
 		Outbox:       postgres.NewEventOutbox(postgres.NewOutboxRepo(pool), wire.Encoder{NewID: uuid.NewString}),
 		UoW:          postgres.NewUnitOfWork(pool),

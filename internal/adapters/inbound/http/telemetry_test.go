@@ -53,7 +53,7 @@ func serve(t *testing.T, logger *slog.Logger, path string) int {
 	store := memory.NewStore()
 	svc := usecases.New(usecases.Deps{
 		UoW: store.UnitOfWork(), Departures: store.Departures(), Schedules: store.Schedules(), Loads: store.Loads(),
-		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), SortPlans: store.SortPlans(), Containers: store.Containers(), Inbox: store.Inbox(), Outbox: store.Outbox(),
+		Nodes: store.Nodes(), Lanes: store.Lanes(), Volumes: store.Volumes(), Destinations: store.Destinations(), SortPlans: store.SortPlans(), Containers: store.Containers(), Misroutes: store.Misroutes(), Inbox: store.Inbox(), Outbox: store.Outbox(),
 		Clock: memory.NewClock(t0), IDs: &memory.SequentialIDs{},
 	})
 	rec := httptest.NewRecorder()
