@@ -129,7 +129,8 @@ type ContainerRepository interface {
 	// Get returns the container, or ErrNotFound.
 	Get(ctx context.Context, id container.ID) (*container.Container, error)
 	// FindActiveByTracking returns the id of the OPEN or CLOSED container that
-	// holds the tracking number, or ErrNotFound.
+	// holds the tracking number, or ErrNotFound. A LOADED container holds
+	// nothing.
 	FindActiveByTracking(ctx context.Context, trackingNumber string) (container.ID, error)
 	// Save persists the container under the concurrency rule of the package
 	// comment. Saving a container whose tracking number is in another OPEN or

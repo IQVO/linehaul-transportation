@@ -235,6 +235,50 @@ paths:
           $ref: '#/components/responses/Unprocessable'
         '500':
           $ref: '#/components/responses/InternalError'
+  /loads/{loadId}/containers:
+    post:
+      tags: [Loads]
+      operationId: loadContainer
+      summary: Load a closed container whole onto a load (LoadContainer)
+      description: >-
+        Adds every package of a CLOSED container to an OPEN load, or none, and
+        publishes ContainerLoaded. On a LINEHAUL or AIR departure all of them
+        are booked at once. The container must be at the load's origin, and its
+        station must be the load's destination or be mapped to the load's
+        departure by the origin's sort plan of the departure's local date
+        (container-destination-mismatch). A container already on the load
+        changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/LoadId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoadContainerRequest'
+      responses:
+        '200':
+          description: Container loaded (or already on this load).
+          headers:
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayed'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Load'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /lane-schedules:
     post:
       tags: [Lane schedules]
@@ -675,7 +719,8 @@ components:
         alone. A refusal that depends on state another request can change is
         not stored and the key is released, so a retry under the same key runs
         again (with another body it is a new request). These problem types are
-        not stored and release the key: concurrent-update, container-empty,
+        not stored and release the key: concurrent-update,
+        container-destination-mismatch, container-empty,
         departure-closed, departure-full, departure-not-at-node, illegal-transition,
         lane-closed, no-sort-plan-entry, node-not-sortation-center, not-found,
         package-already-contained, package-already-loaded. A server failure (5xx) is never stored. While a
@@ -793,7 +838,7 @@ components:
         package-already-loaded (ErrPackageAlreadyLoaded), load-over-capacity
         (ErrLoadOverCapacity), load-already-exists (ErrLoadAlreadyExists),
         no-sort-plan-entry, package-already-contained, container-empty,
-        illegal-transition and concurrent-update.
+        container-destination-mismatch, illegal-transition and concurrent-update.
       content:
         application/problem+json:
           schema:
@@ -1054,11 +1099,17 @@ components:
             type: string
         state:
           type: string
-          enum: [OPEN, CLOSED]
+          enum: [OPEN, CLOSED, LOADED]
         closedAt:
           type: string
           format: date-time
           description: Present once the container was closed.
+    LoadContainerRequest:
+      type: object
+      required: [containerId]
+      properties:
+        containerId:
+          type: string
     OpenLoadRequest:
       type: object
       required: [departureId]
@@ -1097,6 +1148,11 @@ components:
           minimum: 0
         trackingNumbers:
           type: array
+          items:
+            type: string
+        containerIds:
+          type: array
+          description: Containers loaded whole onto this load; absent when there is none.
           items:
             type: string
         state:

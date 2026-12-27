@@ -67,7 +67,7 @@ channels:
   linehaulAnalytics:
     address: retailnetwork.linehaul-transportation.analytics
     title: linehaul-transportation analytics topic
-    description: 'Analytics-only events (DepartureDeparted, DepartureArrived, LoadClosed): written ONLY to this topic, never to the integration topic. Same envelope; the `dataschema` stream segment is `analytics`.'
+    description: 'Analytics-only events (DepartureDeparted, DepartureArrived, LoadClosed, ContainerLoaded): written ONLY to this topic, never to the integration topic. Same envelope; the `dataschema` stream segment is `analytics`.'
     messages:
       DepartureDeparted:
         $ref: '#/components/messages/DepartureDeparted'
@@ -75,6 +75,8 @@ channels:
         $ref: '#/components/messages/DepartureArrived'
       LoadClosed:
         $ref: '#/components/messages/LoadClosed'
+      ContainerLoaded:
+        $ref: '#/components/messages/ContainerLoaded'
   nodeTopologyEvents:
     address: retailnetwork.node-topology.events
     title: node-topology integration topic (consumed)
@@ -139,8 +141,8 @@ operations:
   publishLinehaulAnalytics:
     action: send
     title: Publish linehaul-transportation analytics events
-    summary: Publish the three analytics-only events through the transactional outbox.
-    description: The service sends DepartureDeparted, DepartureArrived and LoadClosed to `retailnetwork.linehaul-transportation.analytics` and to no other topic.
+    summary: Publish the four analytics-only events through the transactional outbox.
+    description: The service sends DepartureDeparted, DepartureArrived, LoadClosed and ContainerLoaded to `retailnetwork.linehaul-transportation.analytics` and to no other topic.
     tags:
     - name: linehaul-transportation
     channel:
@@ -149,6 +151,7 @@ operations:
     - $ref: '#/channels/linehaulAnalytics/messages/DepartureDeparted'
     - $ref: '#/channels/linehaulAnalytics/messages/DepartureArrived'
     - $ref: '#/channels/linehaulAnalytics/messages/LoadClosed'
+    - $ref: '#/channels/linehaulAnalytics/messages/ContainerLoaded'
   receiveNodeTopologyEvents:
     action: receive
     title: Receive the node and lane events that feed NodeProfileView and LaneView
@@ -194,6 +197,37 @@ operations:
     - $ref: '#/channels/shippingAndTrackingEvents/messages/LabelVoided'
 components:
   messages:
+    ContainerLoaded:
+      name: ContainerLoaded
+      title: A container was loaded whole onto a load
+      summary: A container was loaded whole onto a load.
+      description: '`type` = `com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoaded`; stream `analytics`; subject and key = containerId. Raised by LoadContainer (ADR 0021).'
+      x-no-consumer-reason: Analytics only; no context consumes it yet (ADR 0021).
+      contentType: application/cloudevents+json
+      tags:
+      - name: container
+      payload:
+        $ref: '#/components/schemas/ContainerLoadedEvent'
+      examples:
+      - name: containerLoaded
+        summary: A cage was loaded.
+        payload:
+          specversion: '1.0'
+          id: 9a4c2f61-7b0e-4d55-9c1a-3e8f5b2d7a10
+          source: /retailnetwork/linehaul-transportation
+          type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoaded
+          subject: container-5b1c0e7a
+          time: '2026-10-23T13:00:00Z'
+          datacontenttype: application/json
+          dataschema: urn:retailnetwork:linehaul-transportation:analytics:ContainerLoaded:v1
+          data:
+            containerId: container-5b1c0e7a
+            loadId: load-1
+            departureId: dep-1
+            nodeId: sc-1
+            destinationStationNodeId: ds-1
+            packageCount: 2
+            loadedAt: '2026-10-23T13:00:00Z'
     ContainerClosed:
       name: ContainerClosed
       title: A container was closed with its manifest
@@ -1031,6 +1065,38 @@ components:
             - capacityPackages
             - bookedPackages
             - remainingPackages
+    ContainerLoadedEvent:
+      allOf:
+      - $ref: '#/components/schemas/CloudEventEnvelope'
+      - type: object
+        properties:
+          data:
+            type: object
+            properties:
+              containerId:
+                type: string
+              loadId:
+                type: string
+              departureId:
+                type: string
+              nodeId:
+                type: string
+              destinationStationNodeId:
+                type: string
+              packageCount:
+                type: integer
+                minimum: 1
+              loadedAt:
+                type: string
+                format: date-time
+            required:
+            - containerId
+            - loadId
+            - departureId
+            - nodeId
+            - destinationStationNodeId
+            - packageCount
+            - loadedAt
     ContainerClosedEvent:
       allOf:
       - $ref: '#/components/schemas/CloudEventEnvelope'

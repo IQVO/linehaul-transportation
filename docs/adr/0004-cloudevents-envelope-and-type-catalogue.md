@@ -51,6 +51,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingMoved
 type: com.retailnetwork.logistics.linehaul-transportation.departure.BookingFailed stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.sortplan.SortPlanPublished stream: events
 type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerClosed stream: events
+type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerLoaded stream: analytics
 ```
 
 | Event | Subject / key | Raised when | `data` |
@@ -65,6 +66,7 @@ type: com.retailnetwork.logistics.linehaul-transportation.container.ContainerClo
 | `LoadArrived` | `loadId` | ReceiveLoad is saved | `{loadId, departureId, destinationNodeId, trackingNumbers, arrivedAt, departureKind, nodeType}` |
 | `SortPlanPublished` | `nodeId:date` | a sort plan is published or replaced (ADR 0021); no consumer yet | `{nodeId, date, revision, entries: [{destinationStationNodeId, departureId, sortPosition}]}` |
 | `ContainerClosed` | `containerId` | CloseContainer is saved (ADR 0021); no consumer yet | `{containerId, nodeId, kind, destinationStationNodeId, trackingNumbers, closedAt}` |
+| `ContainerLoaded` | `containerId` | LoadContainer is saved (ADR 0021); analytics only | `{containerId, loadId, departureId, nodeId, destinationStationNodeId, packageCount, loadedAt}` |
 | `BookingMoved` | `toDepartureId` | an assignment is rebooked on the next departure | `{assignmentId, fromDepartureId, toDepartureId}` |
 | `BookingFailed` | `departureId` | no departure can hold the assignment | `{assignmentId, departureId, reason}` |
 

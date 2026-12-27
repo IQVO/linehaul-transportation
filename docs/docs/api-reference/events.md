@@ -54,6 +54,7 @@ Analytics-only events, kept off the integration topic.
 | `departure.DepartureDeparted` | `DispatchLoad` (the departure leaves) | `departureId`, `departedAt` |
 | `departure.DepartureArrived` | `ReceiveLoad` | `departureId`, `arrivedAt` |
 | `load.LoadClosed` | `CloseLoad` | `loadId`, `departureId`, `packageCount` |
+| `container.ContainerLoaded` | `POST /loads/{loadId}/containers` | `containerId`, `loadId`, `departureId`, `nodeId`, `destinationStationNodeId`, `packageCount`, `loadedAt` |
 
 ## Consumed
 

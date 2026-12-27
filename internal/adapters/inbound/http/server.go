@@ -62,6 +62,7 @@ func NewRouter(s *Server, logger *slog.Logger, serviceName string) http.Handler 
 	r.Put("/departures/{departureId}/capacity", s.handleChangeDepartureCapacity)
 	s.keyed(r, "/loads", s.handleOpenLoad)
 	s.keyed(r, "/loads/{loadId}/packages", s.handleAddPackage)
+	s.keyed(r, "/loads/{loadId}/containers", s.handleLoadContainer)
 	s.keyed(r, "/loads/{loadId}/closures", s.handleCloseLoad)
 	s.keyed(r, "/loads/{loadId}/dispatches", s.handleDispatchLoad)
 	s.keyed(r, "/loads/{loadId}/receipts", s.handleReceiveLoad)

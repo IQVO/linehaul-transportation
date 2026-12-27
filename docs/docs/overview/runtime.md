@@ -87,7 +87,7 @@ projector or reports component.
 - Events are written in the same transaction as the aggregates and published later, so a write is accepted while Kafka is down;
   `outbox_events.published_at IS NULL` rows wait and are published, in id order, when the broker is back.
 - Integration events go to `retailnetwork.linehaul-transportation.events`, analytics-only events (`DepartureDeparted`,
-  `DepartureArrived`, `LoadClosed`) to `retailnetwork.linehaul-transportation.analytics`.
+  `DepartureArrived`, `LoadClosed`, `ContainerLoaded`) to `retailnetwork.linehaul-transportation.analytics`.
 - Delivery is at-least-once with a stable CloudEvents `id`; consumers deduplicate.
 - A row that failed `OUTBOX_MAX_ATTEMPTS` times is skipped (logged once at ERROR with id, topic, type and key) and stays in the table
   with `attempts` and `last_error`. Fix the cause, then re-arm it: `UPDATE outbox_events SET attempts = 0 WHERE id = <id>;`. While a row

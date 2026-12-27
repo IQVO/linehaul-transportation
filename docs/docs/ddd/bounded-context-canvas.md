@@ -48,7 +48,7 @@ departure's booked and remaining packages honest, build loads of packages onto d
 | Message | To | Type |
 | --- | --- | --- |
 | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` | `retailnetwork.linehaul-transportation.events` | Event (Kafka) |
-| `DepartureDeparted`, `DepartureArrived`, `LoadClosed` | `retailnetwork.linehaul-transportation.analytics` | Event (Kafka, analytics only) |
+| `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded` | `retailnetwork.linehaul-transportation.analytics` | Event (Kafka, analytics only) |
 | Dead letters | `<consumed topic>.dlq` | Kafka |
 | Telemetry | OTel Collector | OTLP/gRPC |
 

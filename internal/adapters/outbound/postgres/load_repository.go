@@ -72,7 +72,41 @@ func (r *LoadRepo) fetch(ctx context.Context, what, where string, arg any) (*loa
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if s.ContainerIDs, err = containersOfLoad(ctx, q, s.ID); err != nil {
+		return nil, err
+	}
 	return load.Restore(s)
+}
+
+// containersOfLoad returns the containers of a load in loading order, nil when
+// there is none.
+func containersOfLoad(ctx context.Context, q querier, id load.ID) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT container_id FROM load_containers WHERE load_id = $1 ORDER BY position`, string(id))
+	if err != nil {
+		return nil, fmt.Errorf("read containers of load %s: %w", id, err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, fmt.Errorf("read containers of load %s: %w", id, err)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return ids, nil
+}
+
+// saveContainers records the containers of a load. They are only ever added.
+func saveContainers(ctx context.Context, q querier, s load.Snapshot) error {
+	if len(s.ContainerIDs) == 0 {
+		return nil
+	}
+	_, err := q.Exec(ctx, `INSERT INTO load_containers (load_id, position, container_id)
+		SELECT $1, t.ord - 1, t.id FROM unnest($2::text[]) WITH ORDINALITY AS t(id, ord)
+		ON CONFLICT (load_id, position) DO NOTHING`, string(s.ID), s.ContainerIDs)
+	if err != nil {
+		return fmt.Errorf("insert containers of load %s: %w", s.ID, err)
+	}
+	return nil
 }
 
 // Get implements ports.LoadRepository.
@@ -114,7 +148,7 @@ func (r *LoadRepo) Save(ctx context.Context, l *load.Load) error {
 		if err != nil {
 			return fmt.Errorf("insert packages of load %s: %w", s.ID, err)
 		}
-		return nil
+		return saveContainers(ctx, q, s)
 	})
 }
 

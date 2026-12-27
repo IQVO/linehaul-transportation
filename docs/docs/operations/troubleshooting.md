@@ -56,6 +56,8 @@ All errors are RFC 9457 `application/problem+json` with `type = https://retailne
 | 409 | `departure-full` | The departure has no remaining capacity | `change-capacity` or use another departure |
 | 409 | `departure-closed` | A booking after `cutoffAt`, or the departure is no longer SCHEDULED | Pick a later departure |
 | 409 | `lane-closed` | A departure was being scheduled on a lane that is not OPEN | Wait for node-topology's `LaneOpened` |
+| 409 | `package-already-contained` | The tracking number is in an OPEN or CLOSED container | Load that container (`POST /loads/{loadId}/containers`) |
+| 409 | `container-destination-mismatch` | The load leaves another node, or neither ends at the container's station nor is the departure the sort plan names | Use the planned departure, or republish the sort plan |
 | 409 | `package-already-loaded` | The tracking number is already on an OPEN or CLOSED load | Use that load; the package can be loaded again once that load has departed |
 | 409 | `load-over-capacity` | Adding the package exceeds the departure capacity | Raise capacity or open another load |
 | 409 | `load-already-exists` | The departure already has a load | Use that load |

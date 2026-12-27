@@ -2,8 +2,10 @@ package usecases
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/claudioed/linehaul-transportation/internal/application/views"
+	"github.com/claudioed/linehaul-transportation/internal/domain/container"
 	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
@@ -79,6 +81,13 @@ func (s *Service) AddPackage(ctx context.Context, loadID, trackingNumber string)
 		otherActive := err == nil && other != l.ID()
 		added, err := l.AddPackage(trackingNumber, otherActive, d.State())
 		if err != nil || !added {
+			return nil, nil, err
+		}
+		// A package in an OPEN or CLOSED container moves with it (ADR 0021).
+		if _, err := s.Containers.FindActiveByTracking(ctx, trackingNumber); !isNotFound(err) {
+			if err == nil {
+				err = fmt.Errorf("%w: %s", container.ErrPackageAlreadyContained, trackingNumber)
+			}
 			return nil, nil, err
 		}
 		var devs []shared.Event

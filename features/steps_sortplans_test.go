@@ -33,11 +33,15 @@ func (w *world) sortationCenter(id string) error { return w.saveNode(id, network
 func (w *world) deliveryStation(id string) error { return w.saveNode(id, network.DeliveryStation) }
 
 func (w *world) linehaulToday(id, from, to string) error {
+	return w.linehaulWithRoom(id, from, to, 10)
+}
+
+func (w *world) linehaulWithRoom(id, from, to string, capacity int) error {
 	at := bddNow.Add(time.Hour)
 	d, _, err := departure.Schedule(departure.Spec{
 		ID: departure.ID(id), LaneID: "lane-" + id, Kind: departure.KindLinehaul, OriginNodeID: from, DestinationNodeID: to,
 		OriginType: network.SortationCenter, DestinationType: network.DeliveryStation,
-		CutoffAt: at, DepartsAt: at, ArrivesAt: at.Add(time.Hour), CapacityPackages: 10,
+		CutoffAt: at, DepartsAt: at, ArrivesAt: at.Add(time.Hour), CapacityPackages: capacity,
 	}, true, bddNow)
 	if err != nil {
 		return err

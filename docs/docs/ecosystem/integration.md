@@ -17,7 +17,7 @@ models and publishes two topics of its own. Everything else here is how others r
 | Upstream | `shipping-and-tracking` | Kafka, topic `retailnetwork.shipping-and-tracking.events` | 2 event types |
 | Downstream | `order-sourcing`, `delivery-promise` | Kafka, topic `retailnetwork.linehaul-transportation.events` | departure and booking events |
 | Downstream | `shipping-and-tracking`, `last-mile-delivery` | Kafka, same topic | `LoadDeparted`, `LoadArrived` |
-| Downstream | analytics readers | Kafka, topic `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed` |
+| Downstream | analytics readers | Kafka, topic `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded` |
 | Clients | planners, operators, UIs | REST on `cmd/api` (Kong `/api/linehaul-transportation`) | `apis/openapi.yaml` |
 | Clients | AI agents | MCP on `cmd/mcp` (Kong `/api/mcp/linehaul-transportation`) | `list_departures`, `get_departure` |
 | Clients | peer agents | A2A on `cmd/a2a` (Kong `/api/a2a/linehaul-transportation`) | skills `list_departures`, `get_departure` (both authority `L1`, ADR 0016) |
@@ -62,7 +62,7 @@ Source: `internal/adapters/kafka/wire/wire.go`, `apis/asyncapi.yaml`. The full c
 | Topic | Events |
 | --- | --- |
 | `retailnetwork.linehaul-transportation.events` | `DepartureScheduled`, `DepartureCapacityChanged`, `DepartureCancelled`, `BookingMoved`, `BookingFailed`, `LoadDeparted`, `LoadArrived` |
-| `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed` |
+| `retailnetwork.linehaul-transportation.analytics` | `DepartureDeparted`, `DepartureArrived`, `LoadClosed`, `ContainerLoaded` |
 
 Delivery is at-least-once with a stable event id (ADR 0005); events of one aggregate are keyed by it, so they stay ordered per partition unless a row
 reaches the attempt cap and is overtaken ([Runbook](/docs/operations/runbook)). Consumers must dedupe on `id`, dispatch on the full `type` and ignore

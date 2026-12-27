@@ -4,8 +4,8 @@
 
 Accepted (2026-12-25). Decisions 2 and 6 are built with this ADR; decision 3 and the `SortPlanPublished` part of decision 7 (migration
 `0006_sort_plans`) followed; the container part of decisions 4 and 7 (open, scan, close with manifest,
-`ContainerClosed`, migration `0007_containers`) came next. Loading a container, `ContainerLoaded`, decision 5 and
-`PackageMisrouted` arrive in later changes.
+`ContainerClosed`, migration `0007_containers`) came next, then loading a container (`ContainerLoaded`, migration
+`0008_load_containers`). Decision 5 and `PackageMisrouted` arrive in a later change.
 
 ## Context
 
@@ -36,6 +36,19 @@ Containers (first part of decision 4):
 - A package is in at most one OPEN or CLOSED container (partial unique index), and a package on an OPEN or CLOSED load is
   not put into a container (`package-already-loaded`).
 - Scanning checks no destination yet: the misroute check of decision 5 adds it.
+
+Loading a container (the rest of decision 4):
+
+- `POST /loads/{loadId}/containers` needs a CLOSED container and an OPEN load of a SCHEDULED departure
+  (`illegal-transition` otherwise). A container already on that load changes nothing.
+- The container must be at the load's origin and its station must be the departure's destination, or the origin's sort plan
+  of the departure's local date must map the station to that departure. Otherwise, a container at another node included,
+  the answer is `container-destination-mismatch`.
+- All packages or none: `load-over-capacity`, `departure-full` (booked at once on LINEHAUL and AIR, one
+  `DepartureCapacityChanged`) and `package-already-loaded` (a package of the manifest is on an active load, this one
+  included; only a race between a scan into a container and a scan onto a load leads there) add nothing.
+- The container becomes LOADED and no longer holds its packages: at the next sort centre they are scanned again.
+- A direct scan onto a load of a package in an OPEN or CLOSED container is `package-already-contained`.
 
 ## Consequences
 

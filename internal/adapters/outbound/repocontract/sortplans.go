@@ -19,7 +19,7 @@ func newSortPlan(t *testing.T) *sortplan.Plan {
 	t.Helper()
 	p, _, err := sortplan.Publish(nodeSC, "2026-10-23", []sortplan.Entry{
 		{StationNodeID: "ds-b", DepartureID: depA, SortPosition: "B-2"},
-		{StationNodeID: "ds-a", DepartureID: depA, SortPosition: "A-1"},
+		{StationNodeID: stationA, DepartureID: depA, SortPosition: "A-1"},
 	}, at)
 	noErr(t, err)
 	return p

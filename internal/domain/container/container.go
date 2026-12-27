@@ -2,7 +2,9 @@
 // pallet of packages that share one destination delivery station, built at a
 // sortation center.
 //
-// States: OPEN, CLOSED; transition OPEN -> CLOSED (CloseContainer). AddPackage
+// States: OPEN, CLOSED, LOADED; transitions OPEN -> CLOSED (CloseContainer) and
+// CLOSED -> LOADED (MarkLoaded, the container was loaded whole onto a load whose
+// route serves its station, else ErrDestinationMismatch). AddPackage
 // adds a tracking number while OPEN. Invariants: a package is in at most one
 // OPEN or CLOSED container (ErrPackageAlreadyContained, decided with the answer
 // of the repository) and is not put into a container while it is on an active
@@ -17,6 +19,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/claudioed/linehaul-transportation/internal/domain/departure"
 	"github.com/claudioed/linehaul-transportation/internal/domain/load"
 	"github.com/claudioed/linehaul-transportation/internal/domain/shared"
 )
@@ -28,6 +31,8 @@ var (
 	ErrPackageAlreadyContained = errors.New("package already contained")
 	// ErrContainerEmpty: a container without packages is not closed (409).
 	ErrContainerEmpty = errors.New("container is empty")
+	// ErrDestinationMismatch: the load neither ends at the container's station nor is the departure its sort plan names (409).
+	ErrDestinationMismatch = errors.New("container destination mismatch")
 )
 
 // ID identifies a container (containerId).
@@ -53,7 +58,12 @@ type State string
 const (
 	StateOpen   State = "OPEN"
 	StateClosed State = "CLOSED"
+	StateLoaded State = "LOADED"
 )
+
+// Active reports whether a container in state s holds its packages: a package
+// is in at most one active container. A LOADED one holds them no more.
+func (s State) Active() bool { return s == StateOpen || s == StateClosed }
 
 // Container is the aggregate root.
 type Container struct {
@@ -142,9 +152,60 @@ func (c *Container) Close(now time.Time) ([]shared.Event, error) {
 	}}, nil
 }
 
+// Route is the trip a container is asked to be loaded onto.
+type Route struct {
+	LoadID            load.ID
+	DepartureID       departure.ID
+	OriginNodeID      string
+	DestinationNodeID string
+	// PlannedDepartureID is the departure the sort plan of the origin node, on
+	// the departure's local date, names for the container's station; empty when
+	// there is no such plan or entry.
+	PlannedDepartureID departure.ID
+}
+
+// CheckRoute refuses a container that is not CLOSED, is at another node, or
+// whose station is neither the destination of the trip nor served by it
+// according to the sort plan.
+func (c *Container) CheckRoute(r Route) error {
+	if c.state != StateClosed {
+		return c.illegal("LoadContainer")
+	}
+	if c.nodeID != r.OriginNodeID {
+		return fmt.Errorf("%w: container %s is at %s, the load leaves %s", ErrDestinationMismatch, c.id, c.nodeID, r.OriginNodeID)
+	}
+	if c.station != r.DestinationNodeID && r.PlannedDepartureID != r.DepartureID {
+		return fmt.Errorf("%w: container %s is for station %s, departure %s does not serve it", ErrDestinationMismatch, c.id, c.station, r.DepartureID)
+	}
+	return nil
+}
+
+// MarkLoaded moves CLOSED to LOADED and raises ContainerLoaded. The route must
+// pass CheckRoute.
+func (c *Container) MarkLoaded(r Route, now time.Time) ([]shared.Event, error) {
+	if err := c.CheckRoute(r); err != nil {
+		return nil, err
+	}
+	c.state = StateLoaded
+	c.version++
+	return []shared.Event{ContainerLoaded{
+		Header: shared.Header{Version: c.version, At: now.UTC()}, ContainerID: c.id, LoadID: r.LoadID, DepartureID: r.DepartureID,
+		NodeID: c.nodeID, StationNodeID: c.station, PackageCount: len(c.packages), LoadedAt: now.UTC(),
+	}}, nil
+}
+
 func (c *Container) illegal(command string) error {
 	return fmt.Errorf("%w: %s on container %s in state %s", shared.ErrIllegalTransition, command, c.id, c.state)
 }
+
+// NodeID returns the sort node the container was built at.
+func (c *Container) NodeID() string { return c.nodeID }
+
+// StationNodeID returns the delivery station of the container.
+func (c *Container) StationNodeID() string { return c.station }
+
+// TrackingNumbers returns the manifest.
+func (c *Container) TrackingNumbers() []string { return slices.Clone(c.packages) }
 
 // ID returns the containerId.
 func (c *Container) ID() ID { return c.id }
@@ -185,10 +246,10 @@ func Restore(s Snapshot) (*Container, error) {
 }
 
 func validateState(s Snapshot) error {
-	if s.State != StateOpen && s.State != StateClosed {
+	if !s.State.Active() && s.State != StateLoaded {
 		return shared.Corrupt("container %s: state %q", s.ID, s.State)
 	}
-	closed := s.State == StateClosed
+	closed := s.State != StateOpen
 	if closed == s.ClosedAt.IsZero() || (closed && len(s.TrackingNumbers) == 0) {
 		return shared.Corrupt("container %s: closedAt or manifest does not match state %s", s.ID, s.State)
 	}
