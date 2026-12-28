@@ -15,7 +15,7 @@ Agent authority: every MCP tool and A2A skill declares a level (`com.warehouse/a
 Guides: `python3 scripts/harness/repo_lint.py`, `python3 scripts/harness/guide_lint.py` must stay clean. Never gate a commit on a piped command.
 
 ## Layout (hexagonal)
-`internal/domain/{shared,departure,schedule,load,network,volume}` pure Go; `internal/application/{ports (interfaces only),repository (filters),views,usecases,outbox}`;
+`internal/domain/{shared,departure,schedule,load,network,volume,sortplan,container,misroute}` pure Go; `internal/application/{ports (interfaces only),repository (filters),views,usecases,outbox}`;
 `internal/adapters/inbound/{http (chi),kafka (consumers, inbox, DLQ)}`; `internal/adapters/outbound/{postgres,kafka,outbox,clock,ids,memory,repocontract}`; `internal/adapters/kafka/{cloudevents (the ONLY envelope builder),wire}`;
 `internal/testing/{pgtest,kafkatest}`; `cmd/api` (composition root, `run(ctx)`); `features/` (godog, never a .go file at the repo root). Migrations are embedded in the postgres adapter.
 
@@ -25,13 +25,13 @@ The outbox relay is always on (`OUTBOX_MAX_ATTEMPTS` default 20, 0 = unlimited).
 `/healthz` = liveness; `/readyz` = drain gate + Postgres ping + Kafka metadata with an EMPTY non-nil topic list. cmd/** never imports the memory or repocontract packages. No authentication on REST. See docs/docs/overview/runtime.md.
 
 ## REST
-chi router for every operation of apis/openapi.yaml (lane schedules incl. `retirements`, departures incl. `cancellations` and `PUT .../capacity`, loads incl. `/packages`, `closures`, `dispatches`, `receive`) plus /healthz, /readyz.
+chi router for every operation of apis/openapi.yaml (lane schedules incl. `retirements`, departures incl. `cancellations` and `PUT .../capacity`, loads incl. `/packages`, `closures`, `dispatches`, `receive`, containers, sort plans) plus /healthz, /readyz.
 Every POST/PATCH takes `Idempotency-Key` (table `idempotency_keys`, key is GLOBAL — looked up alone, fingerprint = method + path + body hash, 24h, replays the first response; same key + other request = 409 `idempotency-key-reused`; replay carries `Idempotency-Replayed: true`). List GETs page with `limit` + keyset `cursor`, body `{items,nextCursor}`. Errors are RFC 9457 problem+json, `type` = slug (ADR 0006).
 
 ## Events: CloudEvents 1.0 is MANDATORY
-type `com.retailnetwork.logistics.linehaul-transportation.<entity>.<Event>` (entity: departure, load); dataschema `urn:retailnetwork:linehaul-transportation:events:<Event>:v1`.
-Integration events on `retailnetwork.linehaul-transportation.events`: DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived (both with `departureKind`, `nodeType`), BookingMoved, BookingFailed.
-Analytics-only, ONLY on `.analytics`: DepartureDeparted, DepartureArrived, LoadClosed. Subject and Kafka key = aggregate id. Use internal/adapters/kafka/cloudevents only. Transactional outbox: aggregates + outbox rows in ONE Postgres transaction.
+type `com.retailnetwork.logistics.linehaul-transportation.<entity>.<Event>` (entity: departure, load, container, sortplan, misroute); dataschema `urn:retailnetwork:linehaul-transportation:events:<Event>:v1`.
+Integration events on `retailnetwork.linehaul-transportation.events`: DepartureScheduled, DepartureCapacityChanged, DepartureCancelled, LoadDeparted, LoadArrived (both with `departureKind`, `nodeType`), BookingMoved, BookingFailed, ContainerClosed, PackageMisrouted, SortPlanPublished.
+Analytics-only, ONLY on `.analytics`: DepartureDeparted, DepartureArrived, LoadClosed, ContainerLoaded. Subject and Kafka key = aggregate id. Use internal/adapters/kafka/cloudevents only. Transactional outbox: aggregates + outbox rows in ONE Postgres transaction.
 Consumed (full-type dispatch, inbox `processed_events`, DLQ): node-topology Node*/Lane*, order-sourcing Fulfillment{ReleasedToNode,Reassigned,Locked,Cancelled}, shipping-and-tracking LabelIssued/LabelVoided (ADR 0003, 0007).
 A new event: domain struct + apis/asyncapi.yaml + ADR 0004 `type:` line in the SAME commit + encoder payload + golden test (.claude/skills/how-to-add-an-integration-event).
 
